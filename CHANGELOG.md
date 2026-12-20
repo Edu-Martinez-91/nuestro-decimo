@@ -4,6 +4,9 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
 ## 20/12/2026 — Reparto exacto
 
+- **Cambiar quién guarda el décimo** entre personas que ya estaban en él ya se guarda bien (antes daba error).
+- **Quien solo guardaba el décimo puede pasar a jugar**: se toca «No juega · lo guarda» y entra en el reparto.
+- **Reconfirmar una parte**: si cambia la parte de alguien que ya la había confirmado, se le avisa de que ha cambiado (en la app, en el móvil y por correo) y vuelve a confirmarla.
 - **Amigos con historia.** Cada amigo muestra quién compró a quién: «Le compraste un décimo, te compró 2 y compartisteis 4».
 - **Lo puede guardar alguien que no juega.** En «¿Quién lo guarda?» se puede elegir a quien lo compró o a otra persona. Entra como «No juega · lo guarda», sin cambiar el reparto, y se le puede invitar: confirma que lo guarda (queda su compromiso) y recibe los avisos si toca.
 - **Foto con marco.** La foto del décimo se hace con la cámara dentro de la app, con un marco de la forma del décimo para que salga entero, y se guarda solo lo que queda dentro. También se puede elegir de la galería. La vista previa muestra la foto completa, sin recortar.

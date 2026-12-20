@@ -178,7 +178,7 @@ function inicio() {
   h += `<button class="temporada" id="temp" ${varios ? '' : 'disabled'}>Navidad ${s.anio}${varios ? `<span class="chev">${I.chev}</span>` : ''}</button>
   <p class="sub">${lista.length ? `${lista.length} ${lista.length === 1 ? 'décimo' : 'décimos'}${juego ? ` · juegas ${cent(juego)}` : ''}` : 'Sorteo del 22 de diciembre'}</p>`;
 
-  S.data.invitaciones.filter(i => i.decimo.anio === s.anio || true).length && (h += `<button class="banda oro" id="invs"><span class="ico">${I.arroba}</span><span class="grow"><b>Te han incluido en ${S.data.invitaciones.length === 1 ? 'un décimo' : S.data.invitaciones.length + ' décimos'}</b><span class="muted">Confírmalo para que quede constancia</span></span></button>`);
+  S.data.invitaciones.filter(i => i.decimo.anio === s.anio || true).length && (h += `<button class="banda oro" id="invs"><span class="ico">${I.arroba}</span><span class="grow"><b>${S.data.invitaciones.every(i => i.reconfirmar) ? (S.data.invitaciones.length === 1 ? 'Ha cambiado tu parte de un décimo' : `Ha cambiado tu parte de ${S.data.invitaciones.length} décimos`) : S.data.invitaciones.length === 1 ? 'Te han incluido en un décimo' : `Tienes ${S.data.invitaciones.length} décimos por confirmar`}</b><span class="muted">${S.data.invitaciones.some(i => i.reconfirmar) ? 'Vuelve a confirmarla para que quede constancia' : 'Confírmalo para que quede constancia'}</span></span></button>`);
   h += estadoSorteo(s, lista);
   h += mayores(s);
   h += botin(s, lista);
@@ -524,6 +524,9 @@ function enlace(token) { return location.origin + location.pathname + '#i=' + to
 function mensaje(d, x) {
   const s = sorteo(d.anio);
   const c = d.participantes.find(y => y.es_custodio);
+  if (x.con_cuenta && x.estado === 'pendiente' && numDe(x)) {
+    return `Hola ${x.nombre.split(' ')[0]}, he cambiado tu parte del décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: ahora juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).\n\nVuelve a confirmarla aquí para que quede constancia:\n${enlace(x.token)}`;
+  }
   if (!numDe(x)) {
     const js = d.participantes.filter(y => numDe(y) > 0 && y.estado !== 'rechazado').map(y => y.es_yo ? 'yo' : y.nombre.split(' ')[0]);
     return `Hola ${x.nombre.split(' ')[0]}, te he apuntado como la persona que guarda el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}${js.length ? ` (lo jugamos ${nombres(js)})` : ''}.\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
@@ -563,9 +566,10 @@ async function invitacion(token) {
   let pie;
   if (inv.es_mia || inv.ya_miembro) pie = `<p class="muted" style="text-align:center">Ya participas en este décimo.</p><button class="btn sec" data-cerrar>Cerrar</button>`;
   else if (inv.ocupada) pie = `<p class="muted" style="text-align:center">${ERRORES.invitacion_ocupada}</p><button class="btn sec" data-cerrar>Cerrar</button>`;
-  else pie = `<button class="btn oro" id="si">${I.ok} ${numDe(x) ? 'Confirmo mi parte' : 'Confirmo que lo guardo'}</button><button class="btn sec" id="no">${numDe(x) ? 'No es mío' : 'No lo guardo yo'}</button>`;
-  const el = hoja(`<div class="hoja-top"><span class="small muted">${esc(d.creador || 'Alguien')} te ha incluido</span><button class="icobtn" data-cerrar>${I.x}</button></div>
+  else pie = `<button class="btn oro" id="si">${I.ok} ${inv.reconfirmar ? 'Confirmo mi nueva parte' : numDe(x) ? 'Confirmo mi parte' : 'Confirmo que lo guardo'}</button><button class="btn sec" id="no">${numDe(x) ? 'No es mío' : 'No lo guardo yo'}</button>`;
+  const el = hoja(`<div class="hoja-top"><span class="small muted">${esc(d.creador || 'Alguien')} ${inv.reconfirmar ? 'ha cambiado tu parte' : 'te ha incluido'}</span><button class="icobtn" data-cerrar>${I.x}</button></div>
     <div class="hero"><div class="n num">${pad(d.numero)}</div><div class="meta">${FORMATOS[d.formato]} · Navidad ${d.anio}</div></div>
+    ${inv.reconfirmar ? `<div class="banda oro"><span class="ico">${I.reloj}</span><span><b>Tu parte ha cambiado</b><span class="muted">Desde que la confirmaste han cambiado el reparto o quién lo guarda. Revísalo y vuelve a confirmarla.</span></span></div>` : ''}
     ${numDe(x) ? `<div class="tuparte"><div class="card"><div class="k">${esc(x.nombre)}, juegas</div><div class="v num">${cent(jug(d, x))}</div><div class="small muted">${parteTxt(d, x)}</div></div>
     <div class="card"><div class="k">Si toca el Gordo</div><div class="v num">${fmtEur(Premios.parte(Premios.POR_BILLETE.gordo, fr(d, x)).neto)}</div><div class="small muted">netos para ti</div></div></div>`
     : `<div class="tuparte"><div class="card"><div class="k">${esc(x.nombre)}</div><div class="v num" style="font-size:18px;margin-top:6px">Lo guardas tú</div><div class="small muted">no juegas</div></div>
@@ -633,7 +637,7 @@ function pintarEditor(el) {
         <span class="avatar sm">${esc(inicial(x.nombre))}</span>
         <span class="grow">${x.es_yo ? `<span class="t">${esc(x.nombre)} <span class="muted">(tú)</span></span>` : (x.amigo_id || x.amigo) ? `<span class="t">${esc(x.nombre)}</span><span class="s" style="display:block;color:var(--oro-tx)">Amigo · le llega en la app</span>` : `<input class="campo" data-k="nombre" value="${esc(x.nombre)}" placeholder="Nombre" style="font-weight:600"><input class="campo small" data-k="email" type="email" value="${esc(x.email)}" placeholder="Su correo (opcional)" autocapitalize="off">`}
           ${x.estado === 'aceptado' && !x.es_yo ? '<span class="estado-p ok small">Confirmado · si cambias su parte tendrá que volver a confirmarla</span>' : ''}</span>
-        ${x.solo ? '<span class="chip">No juega · lo guarda</span>' : `<span class="importe"><input data-k="importe" inputmode="decimal" value="${x.num ? (Math.floor(centE(x.num) + 1e-6) / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="muted">€</span></span>`}
+        ${x.solo ? '<button class="chip" data-juega title="Tocar para que también juegue">No juega · lo guarda</button>' : `<span class="importe"><input data-k="importe" inputmode="decimal" value="${x.num ? (Math.floor(centE(x.num) + 1e-6) / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="muted">€</span></span>`}
         <button class="quitar" data-q="${i}" aria-label="Quitar">${I.x}</button>
       </div>`).join('')}
       <div class="fila"><span class="avatar sm" style="background:transparent;border:1.5px dashed var(--tx3);color:var(--tx2)">${I.mas.replace('<svg', '<svg width="16" height="16"')}</span><input class="campo grow" id="nuevo-p" placeholder="Añadir persona" autocomplete="off" enterkeyhint="done"></div>
@@ -697,6 +701,14 @@ function pintarEditor(el) {
   np.onchange = () => anadir(np.value);
   $$('[data-s]', ed).forEach(b => b.onclick = () => anadir(b.dataset.s, b.dataset.e, b.dataset.a));
   $('#iguales', ed) && ($('#iguales', ed).onclick = () => { repartir(); vibra(); pintarEditor(el); });
+  // Quien solo lo guardaba pasa a jugar: entra en el reparto (a partes iguales si ya lo estaba).
+  $$('[data-juega]', ed).forEach(b => b.onclick = () => {
+    const x = E.parts[+b.closest('[data-i]').dataset.i];
+    const eran = repartoIgual();
+    x.solo = false; x.num = 0;
+    if (eran) repartir();
+    vibra(); pintarEditor(el);
+  });
   $$('#custodio [data-c]', ed).forEach(b => b.onclick = () => { E.parts.forEach((x, i) => x.es_custodio = i === +b.dataset.c); vibra(); pintarEditor(el); });
   // Lo guarda alguien que no juega: entra como «solo lo guarda» (0 €) y no cambia el reparto.
   $$('#custodio [data-cn]', ed).forEach(b => b.onclick = () => {

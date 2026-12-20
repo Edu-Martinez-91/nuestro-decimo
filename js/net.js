@@ -102,7 +102,7 @@ const MockNet = (() => {
         sorteos: Object.values(d.sorteos).filter(s => abierto(s.anio, d) || mios.some(x => x.anio === s.anio)).map(s => ({ ...s, abierto: abierto(s.anio, d) })).sort((x, y) => y.anio - x.anio),
         decimos: mios.map(x => json(d, x, u)),
         amigos: [...new Set(miembros(d).filter(z => z.user_id === u).map(z => z.decimo_id))].flatMap(id => miembros(d).filter(z => z.decimo_id === id && z.user_id !== u).map(z => z.user_id)).filter((v, i, a) => a.indexOf(v) === i).map(id => ({ id, nombre: (d.perfiles[id] || {}).nombre || 'Sin nombre', avatar: null })),
-        invitaciones: d.parts.filter(p => !p.user_id && p.estado === 'pendiente' && (p.invitado_id === u || (p.email || '') === email)).filter(p => { const x = d.decimos.find(y => y.id === p.decimo_id); return x && x.creado_por !== u && !miembro(d, x, u); }).map(p => ({ token: p.token, decimo: json(d, d.decimos.find(y => y.id === p.decimo_id), null) })),
+        invitaciones: d.parts.filter(p => p.estado === 'pendiente' && (p.user_id === u || (!p.user_id && (p.invitado_id === u || (p.email || '') === email)))).filter(p => { const x = d.decimos.find(y => y.id === p.decimo_id); return x && x.creado_por !== u && !miembro(d, x, u); }).map(p => ({ token: p.token, reconfirmar: p.user_id === u, decimo: json(d, d.decimos.find(y => y.id === p.decimo_id), null) })),
         contactos: [...new Map(d.parts.filter(p => p.user_id !== u && mios.some(x => x.id === p.decimo_id)).map(p => [p.nombre.toLowerCase(), { nombre: p.nombre, email: p.email }])).values()],
       };
     },
@@ -148,7 +148,7 @@ const MockNet = (() => {
     nd_invitacion_ver({ p_token }) {
       const u = need(), d = load(); const p = d.parts.find(q => q.token === p_token); if (!p) throw new Error('invitacion_no_existe');
       const x = d.decimos.find(y => y.id === p.decimo_id);
-      return { token: p_token, participante_id: p.id, estado: p.estado, es_mia: p.user_id === u, ocupada: !!p.user_id && p.user_id !== u, ya_miembro: miembro(d, x, u) && p.user_id !== u, decimo: json(d, x, null) };
+      return { token: p_token, participante_id: p.id, estado: p.estado, reconfirmar: p.user_id === u && p.estado === 'pendiente', es_mia: p.user_id === u && p.estado === 'aceptado', ocupada: !!p.user_id && p.user_id !== u, ya_miembro: miembro(d, x, u) && p.user_id !== u, decimo: json(d, x, null) };
     },
     nd_invitacion_responder({ p_token, p_acepto }) {
       const u = need(), d = load(); const p = d.parts.find(q => q.token === p_token); if (!p) throw new Error('invitacion_no_existe');

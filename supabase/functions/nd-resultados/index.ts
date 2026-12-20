@@ -101,7 +101,7 @@ async function correo(para: string, nombre: string, asunto: string, html: string
   return r.ok;
 }
 
-type Inv = { id: string; nombre: string; token: string; importe_cent: number; pct: number; es_custodio: boolean; invitado_id: string | null; email: string | null; numero: number; anio: number; formato: string; creador: string; precio: number };
+type Inv = { id: string; nombre: string; token: string; importe_cent: number; pct: number; reconfirmar: boolean; es_custodio: boolean; invitado_id: string | null; email: string | null; numero: number; anio: number; formato: string; creador: string; precio: number };
 
 // Invitaciones nuevas de un décimo: push si es amigo con cuenta, correo si hay dirección.
 async function avisarInvitados(decimo: string, user: string) {
@@ -111,8 +111,10 @@ async function avisarInvitados(decimo: string, user: string) {
   let correos = 0;
   const push = invs.filter((i) => i.invitado_id).map((i) => ({
     user_id: i.invitado_id!, decimo_id: null,
-    titulo: `${i.creador} te ha incluido en el ${pad(i.numero)}`,
-    cuerpo: `Navidad ${i.anio} · ${i.importe_cent > 0 ? `juegas ${eur(i.importe_cent)}` : "lo guardas tú"}. Confírmalo en la app.`,
+    titulo: i.reconfirmar ? `${i.creador} ha cambiado tu parte del ${pad(i.numero)}` : `${i.creador} te ha incluido en el ${pad(i.numero)}`,
+    cuerpo: i.reconfirmar
+      ? `Ahora ${i.importe_cent > 0 ? `juegas ${eur(i.importe_cent)}` : "lo guardas tú sin jugar"}. Vuelve a confirmarla en la app.`
+      : `Navidad ${i.anio} · ${i.importe_cent > 0 ? `juegas ${eur(i.importe_cent)}` : "lo guardas tú"}. Confírmalo en la app.`,
     url: `./#i=${i.token}`,
   }));
   for (const i of invs) {
@@ -121,14 +123,15 @@ async function avisarInvitados(decimo: string, user: string) {
     const pct = Number(i.pct);
     const custodio = i.es_custodio ? "<p style=\"margin:0 0 16px;color:#6E6C75\">Tú guardarás el décimo físico: al confirmar te comprometes a no perderlo y a ir con el resto de titulares a cobrarlo.</p>" : "";
     const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:auto;padding:28px;color:#111015">
-      <p style="margin:0 0 8px;color:#6E6C75">${escH(i.creador)} te ha incluido en un décimo de la Lotería de Navidad ${i.anio}</p>
+      <p style="margin:0 0 8px;color:#6E6C75">${i.reconfirmar ? `${escH(i.creador)} ha cambiado tu parte de este décimo de la Lotería de Navidad ${i.anio} desde que la confirmaste` : `${escH(i.creador)} te ha incluido en un décimo de la Lotería de Navidad ${i.anio}`}</p>
       <p style="font-size:44px;font-weight:800;letter-spacing:.06em;margin:8px 0">${pad(i.numero)}</p>
       <p style="font-size:18px;margin:0 0 16px">${i.importe_cent > 0 ? `Juegas <b>${eur(i.importe_cent)}</b> (${String(pct).replace(".", ",")} % del décimo).` : "Te ha apuntado como la persona que <b>guarda el décimo</b>."}</p>
       ${custodio}
       <p style="margin:24px 0"><a href="${url}" style="background:#F2A900;color:#111015;padding:14px 22px;border-radius:14px;text-decoration:none;font-weight:700">Confirmar mi parte</a></p>
       <p style="color:#A3A1AA;font-size:13px">Entra con tu cuenta de Google. Al confirmar queda constancia, con fecha y hora, y te avisaremos si toca.</p></div>`;
     const texto = `${i.creador} te ha incluido en el décimo ${pad(i.numero)} de la Lotería de Navidad ${i.anio}: ${i.importe_cent > 0 ? `juegas ${eur(i.importe_cent)} (${String(pct).replace(".", ",")} %)` : "eres quien lo guarda"}.\n\nConfírmalo aquí: ${url}`;
-    if (await correo(i.email, i.nombre, `Tu parte del décimo ${pad(i.numero)}`, html, texto)) correos++;
+    const asunto = i.reconfirmar ? `Ha cambiado tu parte del décimo ${pad(i.numero)}` : `Tu parte del décimo ${pad(i.numero)}`;
+    if (await correo(i.email, i.nombre, asunto, html.replace("Confirmar mi parte", i.reconfirmar ? "Confirmar mi nueva parte" : "Confirmar mi parte"), texto)) correos++;
   }
   return { invitaciones: invs.length, correos, push: await enviar(push) };
 }
@@ -178,7 +181,11 @@ async function purgarFotos() {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    if (CRON && req.headers.get("x-nd-cron") === CRON) return json(await actualizar());
+    if (CRON && req.headers.get("x-nd-cron") === CRON) {
+      const b = await req.clone().json().catch(() => ({}));
+      if (b.accion === "invitar" && b.decimo_id && b.user_id) return json(await avisarInvitados(b.decimo_id, b.user_id));
+      return json(await actualizar());
+    }
 
     // Notificación de prueba para quien llama.
     const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");

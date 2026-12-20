@@ -252,9 +252,10 @@ begin
          or exists (select 1 from public.nd_decimos d where d.anio = s.anio and public.nd_es_miembro(d.id, v_uid))),
     'decimos', (select coalesce(jsonb_agg(public.nd_decimo_json(d.id, v_uid) order by d.anio desc, d.creado_at), '[]'::jsonb)
       from public.nd_decimos d where public.nd_es_miembro(d.id, v_uid)),
-    'invitaciones', (select coalesce(jsonb_agg(jsonb_build_object('token', p.token, 'decimo', public.nd_decimo_json(p.decimo_id, null))), '[]'::jsonb)
+    'invitaciones', (select coalesce(jsonb_agg(jsonb_build_object('token', p.token, 'reconfirmar', p.user_id = v_uid, 'decimo', public.nd_decimo_json(p.decimo_id, null))), '[]'::jsonb)
       from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
-      where p.user_id is null and p.estado = 'pendiente' and (p.invitado_id = v_uid or (v_email <> '' and lower(p.email) = v_email))
+      where p.estado = 'pendiente' and (p.user_id = v_uid
+         or (p.user_id is null and (p.invitado_id = v_uid or (v_email <> '' and lower(p.email) = v_email))))
         and d.creado_por <> v_uid and not public.nd_es_miembro(d.id, v_uid)),
     'amigos', (select coalesce(jsonb_agg(jsonb_build_object('id', a.user_id, 'nombre', coalesce(pf.nombre, 'Sin nombre'), 'avatar', pf.avatar) order by pf.nombre), '[]'::jsonb)
       from (select distinct b.user_id from public.nd_miembros() a join public.nd_miembros() b on a.decimo_id = b.decimo_id
@@ -353,6 +354,13 @@ begin
     where id = v_id;
   end if;
 
+  -- Solo puede haber un custodio: primero se le quita a quien deja de serlo, para que al dárselo a otro
+  -- no haya dos a la vez (el índice único lo rechazaría a mitad del bucle).
+  update public.nd_participantes x set es_custodio = false, compromiso_at = null
+  where x.decimo_id = v_id and x.es_custodio and not exists (
+    select 1 from jsonb_array_elements(p -> 'participantes') e
+    where nullif(e ->> 'id', '')::uuid = x.id and coalesce((e ->> 'es_custodio')::boolean, false));
+
   for v_part in select * from jsonb_array_elements(p -> 'participantes') loop
     v_pid := nullif(v_part ->> 'id', '')::uuid;
     v_yo := coalesce((v_part ->> 'es_yo')::boolean, false);
@@ -390,6 +398,7 @@ begin
         estado = case when user_id = v_uid then 'aceptado'
                       when (importe_cent <> v_imp or reparto_num::bigint * v_den <> v_num::bigint * v_old_den or es_custodio <> v_cust) and estado = 'aceptado' then 'pendiente'
                       else estado end,
+        aviso_at = case when user_id is distinct from v_uid and (importe_cent <> v_imp or reparto_num::bigint * v_den <> v_num::bigint * v_old_den or es_custodio <> v_cust) then null else aviso_at end,
         aceptado_at = case when user_id = v_uid then coalesce(aceptado_at, now())
                            when (importe_cent <> v_imp or reparto_num::bigint * v_den <> v_num::bigint * v_old_den or es_custodio <> v_cust) then null else aceptado_at end,
         compromiso_at = case when not v_cust then null
@@ -428,7 +437,8 @@ begin
   if not found then raise exception 'invitacion_no_existe'; end if;
   return jsonb_build_object(
     'token', p_token, 'participante_id', v_p.id, 'estado', v_p.estado,
-    'es_mia', v_p.user_id = v_uid, 'ocupada', v_p.user_id is not null and v_p.user_id <> v_uid,
+    'reconfirmar', v_p.user_id = v_uid and v_p.estado = 'pendiente',
+    'es_mia', v_p.user_id = v_uid and v_p.estado = 'aceptado', 'ocupada', v_p.user_id is not null and v_p.user_id <> v_uid,
     'ya_miembro', public.nd_es_miembro(v_p.decimo_id, v_uid) and coalesce(v_p.user_id <> v_uid, true),
     'decimo', public.nd_decimo_json(v_p.decimo_id, null));
 end $$;
@@ -539,9 +549,10 @@ begin
     update public.nd_participantes p set aviso_at = now()
     from public.nd_decimos d
     where d.id = p.decimo_id and d.id = p_decimo and d.creado_por = p_user
-      and p.user_id is null and p.estado = 'pendiente' and p.aviso_at is null
-      and (p.invitado_id is not null or p.email is not null)
-    returning p.id, p.nombre, p.token, p.importe_cent, p.es_custodio, p.invitado_id,
+      and p.estado = 'pendiente' and p.aviso_at is null and p.user_id is distinct from p_user
+      and (p.user_id is not null or p.invitado_id is not null or p.email is not null)
+    returning p.id, p.nombre, p.token, p.importe_cent, p.es_custodio, coalesce(p.user_id, p.invitado_id) invitado_id,
+      p.user_id is not null reconfirmar,
       round(100.0 * d.jugado_cent * p.reparto_num / (select precio_decimo_cent from public.nd_sorteos s where s.anio = d.anio) / d.reparto_den, 1) pct,
       coalesce(p.email, (select email from public.nd_perfiles where user_id = p.invitado_id)) email,
       d.numero, d.anio, d.formato
