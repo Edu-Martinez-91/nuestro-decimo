@@ -485,6 +485,14 @@ function constancia(d) {
   return l.join('\n');
 }
 
+async function compartirApp() {
+  const url = location.origin + location.pathname.replace(/index\.html$/, '');
+  const texto = 'Te paso Nuestro décimo: apuntas los décimos de Navidad que compartes, quién juega cuánto, y te avisa si toca.';
+  vibra();
+  if (navigator.share) { try { await navigator.share({ title: 'Nuestro décimo', text: texto, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(texto + ' ' + url); toast('Enlace copiado'); } catch (e) { toast(url); }
+}
+
 async function compartirTexto(texto, titulo) {
   if (navigator.share) { try { await navigator.share({ title: titulo, text: texto }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(texto); toast('Copiado'); } catch (e) { toast('No se ha podido copiar'); }
@@ -822,12 +830,13 @@ function ajustes() {
     <div class="lbl">Avisos</div>
     <div class="grupo"><label class="fila"><span class="grow"><span class="t">Premios y plazos</span><span class="s" style="display:block">Si tu décimo tiene premio y antes de que caduque</span></span><span class="toggle"><input type="checkbox" id="push" ${avisos ? 'checked' : ''}><span></span></span></label>
     ${avisos ? '<button class="fila lnk" id="prueba" style="width:100%;text-align:left;color:var(--tx)">Enviar un aviso de prueba</button>' : ''}</div>
-    <div class="btns"><button class="btn sec" id="salir">Cerrar sesión</button></div>
+    <div class="btns"><button class="btn" id="compartir-app">${I.compartir} Compartir la app</button><button class="btn sec" id="salir">Cerrar sesión</button></div>
     <p class="fuente">Los resultados se comprueban solos con la lista de RTVE, con unos minutos de retraso, durante el sorteo. Antes de cobrar, compruébalo en loteriasyapuestas.es.<br>El plazo para cobrar es de 3 meses desde el día siguiente al sorteo.</p>`);
   $('#nombre', el).onchange = async e => { try { await Net.call('nd_perfil_nombre', { p_nombre: e.target.value }); S.data.me.nombre = e.target.value.trim(); render(); toast('Nombre guardado'); } catch (er) { toast(errTxt(er)); } };
   $$('#tema button', el).forEach(b => b.onclick = () => { localStorage.setItem('nd_tema', b.dataset.t); aplicarTema(); $$('#tema button', el).forEach(x => x.classList.toggle('on', x === b)); vibra(); });
   $('#push', el).onchange = async e => { if (e.target.checked) { localStorage.removeItem('nd_avisos_no'); await activarAvisos(); } else { await desactivarAvisos(); toast('Avisos desactivados'); } ajustes(); };
   $('#prueba', el) && ($('#prueba', el).onclick = async () => { try { const r = await Net.pushPrueba(); toast(r && r.enviados ? 'Aviso enviado' : 'No hay ningún dispositivo suscrito'); } catch (e) { toast('No se ha podido enviar'); } });
+  $('#compartir-app', el).onclick = compartirApp;
   $('#salir', el).onclick = async () => { await desactivarAvisos(); await Net.signOut(); location.reload(); };
 }
 

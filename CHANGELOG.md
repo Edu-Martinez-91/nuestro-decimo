@@ -4,6 +4,7 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
 ## 20/12/2026 — Reparto exacto
 
+- **Compartir la app** desde Ajustes, con el menú de compartir del móvil (o copiando el enlace en el ordenador).
 - **Décimos que gestionas para otros** (p. ej. los de tus padres): quien los apunta recibe también el aviso de premio y los recordatorios del plazo. Su premio se muestra aparte de «Te llevas», y el detalle indica lo que se llevan sus titulares.
 - **Mensaje de invitación corregido:** «Lo guardo yo», «Lo guardas tú» o «Lo guarda …», según quién guarde el décimo.
 - **Dónde saldrán los resultados.** Bajo la cuenta atrás del sorteo se explica que ahí aparecerán los números premiados según salgan del bombo y lo que te llevas de tus décimos premiados.
