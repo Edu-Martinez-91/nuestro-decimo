@@ -117,7 +117,8 @@ That is the figure the app shows under «Te llevas» (what you take home). Each 
 2. **Results function.** Deploy [`supabase/functions/nd-resultados`](supabase/functions/nd-resultados/index.ts) without JWT verification, with the secrets `ND_CRON_SECRET`, `ND_VAPID_PUBLIC`, `ND_VAPID_PRIVATE` and `ND_VAPID_SUBJECT`. Generate the VAPID keys with `npx web-push generate-vapid-keys`.
 3. **Schedule.** Store the function URL and the secret in Vault, then run [`supabase/cron.sql`](supabase/cron.sql).
 4. **Website.** Put the public VAPID key in [`js/config.js`](js/config.js) and publish on Netlify with the `SUPABASE_URL` and `SUPABASE_ANON_KEY` variables ([`netlify.toml`](netlify.toml) injects them on deploy).
-5. **Locally,** with none of the above: `python3 -m http.server` and open `http://localhost:8000/?as=edu`.
+5. **Keep the project awake (optional).** Supabase's free plan pauses inactive projects. [`latido.yml`](.github/workflows/latido.yml) calls `nd_latido()` twice a week; it needs the `SUPABASE_URL` and `SUPABASE_ANON_KEY` repository secrets.
+6. **Locally,** with none of the above: `python3 -m http.server` and open `http://localhost:8000/?as=edu`.
 
 ## Licence
 

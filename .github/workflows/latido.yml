@@ -1,0 +1,25 @@
+# Mantiene activo el proyecto de Supabase (plan gratuito: se pausa tras una semana sin
+# actividad y, pausado, no se comprueban los premios). Dos llamadas por semana para tener
+# margen; si una falla, GitHub avisa por correo.
+name: Latido de la base de datos
+
+on:
+  schedule:
+    - cron: "23 7 * * 1,4"   # lunes y jueves, 8:23 en Madrid en invierno (9:23 en verano)
+  workflow_dispatch:
+
+jobs:
+  latido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar a Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          curl -fsS --retry 3 --retry-delay 30 --retry-all-errors \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/nd_latido" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" -d '{}'
+          echo

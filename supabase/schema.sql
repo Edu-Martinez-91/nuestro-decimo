@@ -687,6 +687,12 @@ language sql security definer set search_path = '' as $$
   update public.nd_decimos set foto_path = null where id = any(p_ids)
 $$;
 
+-- ───────────────────────── Latido ─────────────────────────
+-- La llama un proceso externo dos veces por semana para que el proyecto gratuito de
+-- Supabase no se pause por inactividad. Solo devuelve la hora: no lee ningún dato.
+create or replace function public.nd_latido() returns timestamptz
+language sql stable set search_path = '' as $$ select now() $$;
+
 -- ───────────────────────── Permisos ─────────────────────────
 
 revoke all on function public.nd_cargar_premios(int, int, jsonb, jsonb) from public, anon, authenticated;
@@ -731,3 +737,6 @@ create policy nd_fotos_subir on storage.objects for insert to authenticated
 drop policy if exists nd_fotos_borrar on storage.objects;
 create policy nd_fotos_borrar on storage.objects for delete to authenticated
   using (bucket_id = 'nd-decimos' and public.nd_es_creador(((storage.foldername(name))[1])::uuid, auth.uid()));
+
+revoke all on function public.nd_latido() from public;
+grant execute on function public.nd_latido() to anon, authenticated;

@@ -115,7 +115,8 @@ Es la cifra que muestra la app en «Te llevas». Cada titular paga solo por su p
 2. **Función de resultados.** Despliega [`supabase/functions/nd-resultados`](supabase/functions/nd-resultados/index.ts) sin verificación de JWT, con los secretos `ND_CRON_SECRET`, `ND_VAPID_PUBLIC`, `ND_VAPID_PRIVATE` y `ND_VAPID_SUBJECT`. Las claves VAPID se generan con `npx web-push generate-vapid-keys`.
 3. **Calendario.** Guarda en Vault la URL de la función y el secreto, y ejecuta [`supabase/cron.sql`](supabase/cron.sql).
 4. **Web.** Pon la clave pública VAPID en [`js/config.js`](js/config.js) y publica en Netlify con las variables `SUPABASE_URL` y `SUPABASE_ANON_KEY` ([`netlify.toml`](netlify.toml) las inyecta al desplegar).
-5. **En local,** sin nada de lo anterior: `python3 -m http.server` y abre `http://localhost:8000/?as=edu`.
+5. **Proyecto siempre activo (opcional).** El plan gratuito de Supabase pausa los proyectos sin actividad. [`latido.yml`](.github/workflows/latido.yml) llama dos veces por semana a `nd_latido()`; necesita los secretos `SUPABASE_URL` y `SUPABASE_ANON_KEY` en el repositorio.
+6. **En local,** sin nada de lo anterior: `python3 -m http.server` y abre `http://localhost:8000/?as=edu`.
 
 ## Licencia
 
