@@ -5,7 +5,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(5, '0');
 const vibra = () => navigator.vibrate && navigator.vibrate(8);
-const fmtEur = (e, dec) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: dec ?? (Math.round(e * 100) % 100 ? 2 : 0), maximumFractionDigits: 2 }).format(e).replace(/ /g, ' ');
+const fmtEur = (e, dec) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: dec ?? (Math.round(e * 100) % 100 ? 2 : 0), maximumFractionDigits: 2 }).format(e).replace(/\s€/g, '\u00a0€');
 const cent = c => fmtEur(c / 100);
 const fecha = (d, año = true) => new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(año ? { year: 'numeric' } : {}) }).replace('.', '');
 const fechaHora = d => new Date(d).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -575,10 +575,13 @@ function pintarEditor(el) {
   const scroll = el.scrollTop;
   const compradores = [...new Set([yo().nombre, ...E.parts.map(x => x.nombre)])].filter(Boolean);
   $('#ed', el).innerHTML = `
-    <input class="numero-in num" id="numero" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="00000" value="${esc(E.numero)}" autocomplete="off" aria-label="Número">
+    <label class="numero-box" id="numbox">
+      <input class="numero-oculto" id="numero" inputmode="numeric" pattern="[0-9]*" maxlength="5" value="${esc(E.numero)}" autocomplete="off" aria-label="Número del décimo">
+      <span class="slots num" id="slots" aria-hidden="true">${casillas()}</span>
+    </label>
     <div class="ayuda" id="ayuda">${E.numero.length < 5 ? 'Las 5 cifras del número' : repetido ? `Ya tienes ${repetido === 1 ? 'otro décimo' : repetido + ' décimos'} de este número` : 'Navidad ' + E.anio}</div>
     <div class="seg" id="formato">${Object.entries({ fisico: 'Físico', electronico: 'Online', participacion: 'Participación' }).map(([k, v]) => `<button data-f="${k}" class="${E.formato === k ? 'on' : ''}">${v}</button>`).join('')}</div>
-    ${E.formato === 'participacion' ? `<div class="grupo" style="margin-top:12px"><div class="field"><label>Importe jugado al número (sin el donativo)</label><div style="display:flex;align-items:center;gap:6px"><input class="campo num" id="jugado" inputmode="decimal" value="${(E.jugado_cent / 100).toString().replace('.', ',')}"><span class="muted">€ de ${cent(precio)}</span></div></div></div>` : ''}
+    ${E.formato === 'participacion' ? `<div class="grupo" style="margin-top:12px"><div class="fila"><span class="grow"><span class="t">Importe jugado</span><span class="s" style="display:block">Sin el donativo, de ${cent(precio)}</span></span><span class="importe"><input id="jugado" inputmode="decimal" value="${(E.jugado_cent / 100).toString().replace('.', ',')}" aria-label="Importe jugado"><span class="muted">€</span></span></div></div>` : ''}
 
     <div class="lbl">¿Quién juega?<span class="muted">${E.formato === 'participacion' ? cent(E.jugado_cent) + ' en total' : 'el décimo vale ' + cent(precio)}</span></div>
     <div class="grupo" id="parts">
@@ -614,7 +617,18 @@ function pintarEditor(el) {
   el.scrollTop = scroll;
   const ed = $('#ed', el);
   const num = $('#numero', ed);
-  num.oninput = () => { num.value = num.value.replace(/\D/g, '').slice(0, 5); E.numero = num.value; if (E.numero.length === 5 || E.numero.length === 4) pintarEditor(el), (E.numero.length === 4 && $('#numero', el).focus()); };
+  const box = $('#numbox', ed);
+  num.onfocus = () => box.classList.add('foco');
+  num.onblur = () => box.classList.remove('foco');
+  if (document.activeElement === num) box.classList.add('foco');
+  num.oninput = () => {
+    num.value = num.value.replace(/\D/g, '').slice(0, 5);
+    const antes = E.numero.length;
+    E.numero = num.value;
+    $('#slots', ed).innerHTML = casillas();
+    // Al completar las 5 cifras (o dejar de tenerlas) cambian la ayuda y «Guardar»: se repinta.
+    if (E.numero.length === 5 || antes === 5) { pintarEditor(el); if (E.numero.length < 5) $('#numero', el).focus(); }
+  };
   $$('#formato button', ed).forEach(b => b.onclick = () => {
     E.formato = b.dataset.f; vibra();
     if (E.formato === 'electronico') E.parts.forEach(x => x.es_custodio = false);
@@ -654,6 +668,12 @@ function pintarEditor(el) {
   $('#quitafoto', ed) && ($('#quitafoto', ed).onclick = () => { E.fotoBlob = null; E.fotoUrl = null; E.quitarFoto = E.foto_path; E.foto_path = null; pintarEditor(el); });
   $('#guardar', el).disabled = !(E.numero.length === 5 && E.parts.length && suma <= E.den && E.parts.every(x => x.nombre.trim()));
   $('#guardar', el).style.opacity = $('#guardar', el).disabled ? .35 : 1;
+}
+
+// Las 5 casillas del número: lo escrito, y ceros tenues en las que faltan. La casilla
+// siguiente lleva el cursor (una raya que parpadea debajo, sin tapar la cifra).
+function casillas() {
+  return [0, 1, 2, 3, 4].map(i => `<span class="slot ${E.numero[i] !== undefined ? 'lleno' : ''} ${i === E.numero.length ? 'cursor' : ''}">${E.numero[i] ?? '0'}</span>`).join('');
 }
 
 // A partes iguales, en fracciones exactas: con tres, 1/3 cada uno (nada de 6,67 + 6,67 + 6,66).

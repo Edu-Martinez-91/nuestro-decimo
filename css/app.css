@@ -140,8 +140,16 @@ a { color: inherit; }
 .hoja h2 { font-size: 24px; letter-spacing: -.02em; margin: 6px 0 6px; }
 
 /* ── Formulario ── */
-.numero-in { display: block; width: 100%; border: 0; background: transparent; text-align: center; font-size: 68px; font-weight: 800; letter-spacing: .08em; padding: 12px 0 2px; outline: none; caret-color: var(--oro); }
-.numero-in::placeholder { color: var(--tx3); opacity: .45; }
+/* Número del décimo: input invisible encima de 5 casillas */
+.numero-box { position: relative; display: block; padding: 14px 0 10px; cursor: text; }
+.numero-oculto { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; color: transparent; caret-color: transparent; background: transparent; }
+.slots { display: flex; justify-content: center; gap: 4px; font-size: 68px; font-weight: 800; line-height: 1.05; pointer-events: none; }
+.slot { position: relative; width: .66em; text-align: center; color: var(--tx3); opacity: .35; transition: color .15s, opacity .15s; }
+.slot.lleno { color: var(--tx); opacity: 1; }
+.numero-box.foco .slot.cursor { opacity: .55; }
+.numero-box.foco .slot.cursor::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -8px; height: 4px; border-radius: 2px; background: var(--oro); animation: parpadeo 1.05s steps(1) infinite; }
+@keyframes parpadeo { 50% { opacity: 0; } }
+@media (max-width: 350px) { .slots { font-size: 56px; } }
 .ayuda { text-align: center; color: var(--tx2); font-size: 13px; min-height: 18px; margin-bottom: 14px; }
 .seg { display: flex; background: var(--raised); border-radius: 12px; padding: 3px; gap: 2px; }
 .seg button { flex: 1; height: 36px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--tx2); transition: background .2s, color .2s; }
@@ -165,7 +173,7 @@ a { color: inherit; }
 .dos + .field, .field + .dos { border-top: 1px solid var(--line); }
 textarea.campo { resize: none; min-height: 60px; }
 .importe { display: flex; align-items: center; gap: 4px; background: var(--raised); border-radius: 10px; padding: 0 10px; height: 36px; }
-.importe input { width: 54px; border: 0; background: transparent; outline: none; text-align: right; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.importe input { width: 62px; border: 0; background: transparent; outline: none; text-align: right; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
 .pct { font-size: 12px; color: var(--tx3); width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
 .quitar { color: var(--tx3); width: 28px; height: 28px; display: grid; place-items: center; }
 .quitar svg { width: 18px; height: 18px; }
