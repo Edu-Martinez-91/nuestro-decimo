@@ -437,7 +437,7 @@ async function detalle(id, scroll) {
     h += `<div class="grupo" style="margin-top:14px"><label class="fila"><span class="grow"><span class="t">Ya está cobrado</span>${d.cobrado_at ? `<span class="s" style="display:block">El ${fecha(d.cobrado_at)}</span>` : ''}</span><span class="toggle"><input type="checkbox" id="cobrado" ${d.cobrado_at ? 'checked' : ''}><span></span></span></label></div>`;
   }
   h += `<div class="lbl">Juegan<span class="muted">${cent(vivos.reduce((t, x) => t + jug(d, x), 0))} de ${cent(d.jugado_cent)}</span></div>
-  <div class="grupo">${vivos.map(x => {
+  <div class="grupo">${vivos.filter(x => numDe(x) > 0 || x.es_custodio).map(x => {
     const e = x.estado === 'aceptado' ? `<span class="estado-p ok">${I.ok} Confirmado</span>` : `<span class="estado-p pend">Pendiente</span>`;
     const parte = pr && numDe(x) ? Premios.parte(d.premio_billete, fr(d, x)) : null;
     return `<div class="fila"><span class="avatar sm">${x.avatar ? `<img src="${esc(x.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(x.nombre))}</span>
