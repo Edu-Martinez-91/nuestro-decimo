@@ -169,13 +169,15 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.nd_decimos d where d.id = p_decimo and d.creado_por = p_user)
 $$;
 
--- Miembros de cada décimo (quien lo apunta y quien confirma su parte) y amistad entre dos cuentas.
+-- Vínculos de cada décimo para la amistad: quien lo apunta y quien lo ha aceptado alguna vez.
+-- Si su parte cambia y vuelve a «pendiente» sigue vinculado (user_id se mantiene);
+-- solo deja de estarlo si rechaza o sale del décimo (user_id pasa a null).
 create or replace function public.nd_miembros() returns table (decimo_id uuid, anio int, user_id uuid)
 language sql stable security definer set search_path = '' as $$
   select d.id, d.anio, d.creado_por from public.nd_decimos d
   union
   select p.decimo_id, d.anio, p.user_id from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
-  where p.user_id is not null and p.estado = 'aceptado'
+  where p.user_id is not null
 $$;
 
 create or replace function public.nd_son_amigos(p_a uuid, p_b uuid) returns boolean

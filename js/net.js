@@ -81,7 +81,7 @@ const MockNet = (() => {
     comentarios: !u ? [] : d.coments.filter(c => c.decimo_id === dec.id).map(c => ({ id: c.id, texto: c.texto, creado_at: c.creado_at, es_mio: c.user_id === u, autor: (d.perfiles[c.user_id] || {}).nombre || 'Alguien', avatar: null })),
   });
   // Miembros de cada décimo: quien lo apunta y quien confirma su parte.
-  const miembros = d => { const m = []; d.decimos.forEach(x => m.push({ decimo_id: x.id, anio: x.anio, user_id: x.creado_por })); d.parts.forEach(p => { if (p.user_id && p.estado === 'aceptado') { const x = d.decimos.find(y => y.id === p.decimo_id); if (x && !m.some(z => z.decimo_id === x.id && z.user_id === p.user_id)) m.push({ decimo_id: x.id, anio: x.anio, user_id: p.user_id }); } }); return m; };
+  const miembros = d => { const m = []; d.decimos.forEach(x => m.push({ decimo_id: x.id, anio: x.anio, user_id: x.creado_por })); d.parts.forEach(p => { if (p.user_id) { const x = d.decimos.find(y => y.id === p.decimo_id); if (x && !m.some(z => z.decimo_id === x.id && z.user_id === p.user_id)) m.push({ decimo_id: x.id, anio: x.anio, user_id: p.user_id }); } }); return m; };
   const compro = (d, u, x) => { if (!x.comprado_por) return false; const c = x.comprado_por.trim().toLowerCase(); return ((d.perfiles[u] || {}).nombre || '').trim().toLowerCase() === c || d.parts.some(p => p.decimo_id === x.id && p.user_id === u && p.nombre.trim().toLowerCase() === c); };
   const moda = arr => { const c = {}; arr.forEach(v => c[v] = (c[v] || 0) + 1); const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k === undefined ? null : +k; };
   const cifras = (d, u, anio) => {
