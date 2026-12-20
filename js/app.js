@@ -93,7 +93,7 @@ function premioDe(d) {
 async function boot() {
   aplicarTema();
   try { await Net.init(); } catch (e) { return pintar(`<div class="cargando"><p class="muted">No se ha podido conectar.</p></div>`); }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tipo === 'abrir') { location.hash = e.data.hash || ''; cargar(); } });
   const ses = await Net.session();
   Net.onAuth(s => { if (s && !S.cargado) cargar(); });
@@ -152,7 +152,17 @@ function programarRefresco() {
   const vivo = s.estado >= 1 && s.estado < 3 || S.data.hoy === s.fecha_sorteo;
   if (vivo) S.timer = setInterval(() => { if (!document.hidden && !$('.hoja.on')) cargar(); }, 60000);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.cargado && !$('.hoja.on')) cargar(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.cargado && !$('.hoja.on')) { nuevaVersion(); cargar(); } });
+
+// Si se ha publicado otra versión, recarga (nunca con una hoja abierta, para no perder lo que se escribe).
+async function nuevaVersion() {
+  if (typeof VERSION !== 'string' || VERSION === 'dev' || !VERSION) return;
+  try {
+    const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (v && v !== VERSION && !$('.hoja.on')) location.reload();
+  } catch (e) {}
+}
+setInterval(() => { if (!document.hidden) nuevaVersion(); }, 5 * 60000);
 
 /* ───────────── Inicio ───────────── */
 function inicio() {

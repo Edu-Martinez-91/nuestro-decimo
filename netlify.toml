@@ -1,6 +1,6 @@
 [build]
   publish = "."
-  command = "sed -i \"s|const SUPA_URL = 'TU_SUPABASE_URL_AQUI';|const SUPA_URL = '$SUPABASE_URL';|\" js/config.js && sed -i \"s|const SUPA_KEY = 'TU_SUPABASE_ANON_KEY_AQUI';|const SUPA_KEY = '$SUPABASE_ANON_KEY';|\" js/config.js"
+  command = "sed -i \"s|const SUPA_URL = 'TU_SUPABASE_URL_AQUI';|const SUPA_URL = '$SUPABASE_URL';|\" js/config.js && sed -i \"s|const SUPA_KEY = 'TU_SUPABASE_ANON_KEY_AQUI';|const SUPA_KEY = '$SUPABASE_ANON_KEY';|\" js/config.js && sed -i \"s|const VERSION = 'dev';|const VERSION = '$COMMIT_REF';|\" js/config.js && echo $COMMIT_REF > version.txt"
 
 [[headers]]
   for = "/*"
@@ -12,6 +12,11 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/version.txt"
+  [headers.values]
+    Cache-Control = "no-store"
 
 [[headers]]
   for = "/js/*"

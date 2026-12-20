@@ -290,6 +290,7 @@ declare
   v_den int;
   v_old_den int;
   v_num int;
+  v_mantener boolean := false;
   v_formato text := coalesce(p ->> 'formato', 'fisico');
   v_suma int := 0;
   v_part jsonb;
@@ -317,11 +318,21 @@ begin
   if v_formato = 'electronico' and exists (select 1 from jsonb_array_elements(coalesce(p -> 'participantes', '[]')) e where (e ->> 'es_custodio')::boolean) then
     raise exception 'electronico_sin_custodio';
   end if;
-  v_den := coalesce(nullif(p ->> 'reparto_den', '')::int, v_jugado);
+  -- Un cliente antiguo manda solo céntimos: si no cambia ningún importe ni lo jugado, se conserva el
+  -- reparto exacto que hubiera (así 1/3 no se convierte en 6,67 + 6,67 + 6,66 al editar otra cosa).
+  if not (p ? 'reparto_den') and v_old.id is not null and v_old.jugado_cent = v_jugado and v_old.reparto_den <> v_old.jugado_cent then
+    v_mantener := not exists (
+      select 1 from jsonb_array_elements(coalesce(p -> 'participantes', '[]')) e
+      left join public.nd_participantes x on x.id = nullif(e ->> 'id', '')::uuid and x.decimo_id = v_id
+      where x.id is null or coalesce((e ->> 'importe_cent')::int, -1) <> x.importe_cent);
+  end if;
+  v_den := case when v_mantener then v_old.reparto_den else coalesce(nullif(p ->> 'reparto_den', '')::int, v_jugado) end;
   if v_den < 1 or v_den > 100000 then raise exception 'reparto_invalido'; end if;
   v_old_den := coalesce(v_old.reparto_den, v_den);
-  select coalesce(sum(coalesce((e ->> 'reparto_num')::int, (e ->> 'importe_cent')::int * v_den / v_jugado, 0)), 0) into v_suma
-  from jsonb_array_elements(coalesce(p -> 'participantes', '[]')) e;
+  select coalesce(sum(case when v_mantener then x.reparto_num
+                           else coalesce((e ->> 'reparto_num')::int, (e ->> 'importe_cent')::int * v_den / v_jugado, 0) end), 0) into v_suma
+  from jsonb_array_elements(coalesce(p -> 'participantes', '[]')) e
+  left join public.nd_participantes x on x.id = nullif(e ->> 'id', '')::uuid and x.decimo_id = v_id;
   if v_suma > v_den then raise exception 'reparto_excede'; end if;
   if jsonb_array_length(coalesce(p -> 'participantes', '[]')) = 0 then raise exception 'sin_participantes'; end if;
   if jsonb_array_length(coalesce(p -> 'participantes', '[]')) > 50 then raise exception 'demasiados_participantes'; end if;
@@ -346,7 +357,11 @@ begin
     v_pid := nullif(v_part ->> 'id', '')::uuid;
     v_yo := coalesce((v_part ->> 'es_yo')::boolean, false);
     v_cust := coalesce((v_part ->> 'es_custodio')::boolean, false);
-    v_num := coalesce((v_part ->> 'reparto_num')::int, (v_part ->> 'importe_cent')::int * v_den / v_jugado, 0);
+    if v_mantener then
+      select reparto_num into v_num from public.nd_participantes where id = nullif(v_part ->> 'id', '')::uuid and decimo_id = v_id;
+    else
+      v_num := coalesce((v_part ->> 'reparto_num')::int, (v_part ->> 'importe_cent')::int * v_den / v_jugado, 0);
+    end if;
     if v_num < 0 then raise exception 'reparto_invalido'; end if;
     v_imp := round(v_jugado::numeric * v_num / v_den)::int;
     v_amigo := nullif(v_part ->> 'amigo_id', '')::uuid;
