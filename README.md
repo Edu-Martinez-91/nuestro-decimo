@@ -44,7 +44,7 @@ Cada diciembre pasa lo mismo: un décimo a medias con tu hermana, otro a cuartos
 | | |
 |---|---|
 | 🎟️ **Apunta un décimo en segundos** | El número en grande y poco más. Físico, online o participación de una peña. Serie, fracción, administración, código y foto, solo si los quieres. La foto se borra sola al terminar el plazo de cobro. |
-| 🤝 **Reparte la participación** | En euros o a partes iguales con un toque. Las partes son fracciones exactas: entre tres, cada uno tiene un tercio justo (no 6,67 + 6,67 + 6,66), y el premio se reparte igual. |
+| 🤝 **Reparte la participación** | En euros o a partes iguales con un toque. Las partes son fracciones exactas: entre tres, cada uno tiene un tercio justo, y el premio se reparte igual. Los importes se muestran truncados, nunca redondeados hacia arriba (6,66 €). |
 | ✉️ **Invita a los demás** | Por WhatsApp, por correo, con el menú de compartir del móvil o copiando el enlace. Si pones su correo, la invitación le aparece al entrar aunque no abra el enlace. |
 | 🔐 **Quién lo guarda** | En un décimo físico se elige quién lo custodia. Esa persona se compromete a no perderlo y a ir con el resto de titulares a cobrarlo, identificándose todos como beneficiarios. |
 | 📜 **Constancia** | Cada confirmación queda registrada con fecha y hora. Si cambia la parte de alguien, tiene que volver a confirmarla. La constancia se comparte como texto en un toque. |

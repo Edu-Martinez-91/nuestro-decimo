@@ -127,7 +127,7 @@ const MockNet = (() => {
         let prev = x.id && d.parts.find(q => q.id === x.id && q.decimo_id === dec.id);
         if (!prev) {
           const am = x.amigo_id && !x.es_yo && miembros(d).some(z => z.user_id === u && miembros(d).some(w => w.decimo_id === z.decimo_id && w.user_id === x.amigo_id)) ? x.amigo_id : null;
-          prev = { id: id(), invitado_id: am, decimo_id: dec.id, nombre: x.nombre.trim(), email: (x.email || '').trim().toLowerCase() || null, user_id: x.es_yo ? u : null, reparto_num: numDe(x), importe_cent: Math.round(jugado * numDe(x) / den), es_custodio: !!x.es_custodio, estado: x.es_yo ? 'aceptado' : 'pendiente', token: id().replace(/-/g, ''), aceptado_at: x.es_yo ? now() : null, compromiso_at: x.es_yo && x.es_custodio ? now() : null, orden: i };
+          prev = { id: id(), invitado_id: am, decimo_id: dec.id, nombre: x.nombre.trim(), email: (x.email || '').trim().toLowerCase() || null, user_id: x.es_yo ? u : null, reparto_num: numDe(x), importe_cent: Math.floor(jugado * numDe(x) / den + 1e-6), es_custodio: !!x.es_custodio, estado: x.es_yo ? 'aceptado' : 'pendiente', token: id().replace(/-/g, ''), aceptado_at: x.es_yo ? now() : null, compromiso_at: x.es_yo && x.es_custodio ? now() : null, orden: i };
           d.parts.push(prev);
         } else {
           const cambia = prev.reparto_num * den !== numDe(x) * viejoDen || prev.es_custodio !== !!x.es_custodio;
@@ -135,7 +135,7 @@ const MockNet = (() => {
           if (prev.user_id === u) { prev.estado = 'aceptado'; if (x.es_custodio && !prev.compromiso_at) prev.compromiso_at = now(); }
           else if (cambia && prev.estado === 'aceptado') { prev.estado = 'pendiente'; prev.aceptado_at = null; prev.compromiso_at = null; }
           if (!x.es_custodio) prev.compromiso_at = null;
-          prev.reparto_num = numDe(x); prev.importe_cent = Math.round(jugado * numDe(x) / den); prev.es_custodio = !!x.es_custodio; prev.orden = i;
+          prev.reparto_num = numDe(x); prev.importe_cent = Math.floor(jugado * numDe(x) / den + 1e-6); prev.es_custodio = !!x.es_custodio; prev.orden = i;
         }
         keep.push(prev.id);
       });

@@ -5,7 +5,9 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(5, '0');
 const vibra = () => navigator.vibrate && navigator.vibrate(8);
-const fmtEur = (e, dec) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: dec ?? (Math.round(e * 100) % 100 ? 2 : 0), maximumFractionDigits: 2 }).format(e).replace(/\s€/g, '\u00a0€');
+// Los importes se truncan a céntimos, nunca se redondean hacia arriba (un tercio de 20 € es 6,66 €).
+const trunc2 = e => Math.floor(Math.abs(e) * 100 + 1e-6) / 100 * Math.sign(e || 1);
+const fmtEur = (e, dec) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: dec ?? (Math.round(trunc2(e) * 100) % 100 ? 2 : 0), maximumFractionDigits: 2, roundingMode: 'trunc' }).format(trunc2(e)).replace(/\s€/g, '\u00a0€');
 const cent = c => fmtEur(c / 100);
 const fecha = (d, año = true) => new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(año ? { year: 'numeric' } : {}) }).replace('.', '');
 const fechaHora = d => new Date(d).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -589,7 +591,7 @@ function pintarEditor(el) {
         <span class="avatar sm">${esc(inicial(x.nombre))}</span>
         <span class="grow">${x.es_yo ? `<span class="t">${esc(x.nombre)} <span class="muted">(tú)</span></span>` : (x.amigo_id || x.amigo) ? `<span class="t">${esc(x.nombre)}</span><span class="s" style="display:block;color:var(--oro-tx)">Amigo · le llega en la app</span>` : `<input class="campo" data-k="nombre" value="${esc(x.nombre)}" placeholder="Nombre" style="font-weight:600"><input class="campo small" data-k="email" type="email" value="${esc(x.email)}" placeholder="Su correo (opcional)" autocapitalize="off">`}
           ${x.estado === 'aceptado' && !x.es_yo ? '<span class="estado-p ok small">Confirmado · si cambias su parte tendrá que volver a confirmarla</span>' : ''}</span>
-        <span class="importe"><input data-k="importe" inputmode="decimal" value="${x.num ? (Math.round(centE(x.num)) / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="muted">€</span></span>
+        <span class="importe"><input data-k="importe" inputmode="decimal" value="${x.num ? (Math.floor(centE(x.num) + 1e-6) / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="muted">€</span></span>
         <button class="quitar" data-q="${i}" aria-label="Quitar">${I.x}</button>
       </div>`).join('')}
       <div class="fila"><span class="avatar sm" style="background:transparent;border:1.5px dashed var(--tx3);color:var(--tx2)">${I.mas.replace('<svg', '<svg width="16" height="16"')}</span><input class="campo grow" id="nuevo-p" placeholder="Añadir persona" autocomplete="off" enterkeyhint="done"></div>
@@ -636,12 +638,14 @@ function pintarEditor(el) {
     if (E.formato !== 'participacion') { const viejo = E.jugado_cent; E.jugado_cent = precio; if (viejo !== precio) repartir(); }
     pintarEditor(el);
   });
-  $('#jugado', ed) && ($('#jugado', ed).onchange = e => { const v = Math.round(parseFloat(e.target.value.replace(',', '.')) * 100); if (v > 0 && v <= precio) { E.jugado_cent = v; repartir(); } pintarEditor(el); });
+  // Importes: al tocarlos se seleccionan enteros, para escribir encima sin borrar.
+  $$('input[inputmode=decimal]', ed).forEach(selTodo);
+  $('#jugado', ed) && ($('#jugado', ed).onchange = e => { const v = Math.round(parseFloat(e.target.value.replace(',', '.')) * 100); if (v > 0 && v <= precio) { E.jugado_cent = v; repartir(); } repintarLuego(el); });
   $$('#parts [data-i]', ed).forEach(row => {
     const x = E.parts[+row.dataset.i];
     $$('input', row).forEach(inp => {
       inp.oninput = () => { if (inp.dataset.k === 'nombre') x.nombre = inp.value; if (inp.dataset.k === 'email') x.email = inp.value.trim(); if (inp.dataset.k === 'importe') { aCentimos(); x.num = Math.max(0, Math.round((parseFloat(inp.value.replace(',', '.')) || 0) * 100)); } };
-      inp.onchange = () => pintarEditor(el);
+      inp.onchange = () => repintarLuego(el);
     });
   });
   $$('[data-q]', ed).forEach(b => b.onclick = () => { const x = E.parts.splice(+b.dataset.q, 1)[0]; if (x.es_custodio && E.parts[0] && E.formato !== 'electronico') E.parts[0].es_custodio = true; if (E.parts.length) repartirSiIguales(); pintarEditor(el); });
@@ -670,6 +674,26 @@ function pintarEditor(el) {
   $('#guardar', el).style.opacity = $('#guardar', el).disabled ? .35 : 1;
 }
 
+// Repinta el editor tras un cambio sin comerse el toque que lo provocó: si se repinta en el
+// mismo instante en que se toca otro botón, ese botón desaparece bajo el dedo y el toque se pierde.
+function repintarLuego(el) {
+  setTimeout(() => {
+    if (!document.body.contains(el) || !E) return;
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT' && el.contains(a) && a.id !== 'numero') return; // escribiendo en otro campo: ya repintará su cambio
+    pintarEditor(el);
+  }, 350);
+}
+
+// Selecciona todo el contenido al enfocar (en iOS, select() solo funciona tras el foco y hay que
+// impedir que el primer toque mueva el cursor y deshaga la selección).
+function selTodo(inp) {
+  let recien = false;
+  inp.addEventListener('focus', () => { recien = true; setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { inp.select(); } }, 0); });
+  inp.addEventListener('mouseup', e => { if (recien) { e.preventDefault(); recien = false; } });
+  inp.addEventListener('touchend', () => { if (recien) setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) {} recien = false; }, 0); });
+}
+
 // Las 5 casillas del número: lo escrito, y ceros tenues en las que faltan. La casilla
 // siguiente lleva el cursor (una raya que parpadea debajo, sin tapar la cifra).
 function casillas() {
@@ -684,7 +708,7 @@ function repartir() {
 function repartirSiIguales() { repartir(); }
 function repartoIgual() { if (!E.parts.length) return false; const v = E.parts.map(x => x.num || 0); return v.every(n => n === v[0]) && v[0] > 0 && v.reduce((a, b) => a + b, 0) === E.den; }
 // Al escribir euros a mano, el reparto pasa a céntimos.
-function aCentimos() { if (E.den === E.jugado_cent) return; E.parts.forEach(x => x.num = Math.round(E.jugado_cent * x.num / E.den)); E.den = E.jugado_cent; }
+function aCentimos() { if (E.den === E.jugado_cent) return; E.parts.forEach(x => x.num = Math.floor(E.jugado_cent * x.num / E.den + 1e-6)); E.den = E.jugado_cent; }
 
 async function reducir(file, max = 1600) {
   const bmp = await createImageBitmap(file);
@@ -702,7 +726,7 @@ async function guardar(el) {
     id: E.id, anio: E.anio, numero: +E.numero, formato: E.formato, jugado_cent: E.jugado_cent,
     serie: E.serie ? +E.serie : '', fraccion: E.fraccion ? +E.fraccion : '', administracion: E.administracion, codigo: E.codigo, comprado_por: E.comprado_por,
     reparto_den: E.den,
-    participantes: E.parts.map(x => ({ id: x.id, nombre: x.nombre.trim(), email: x.email, amigo_id: x.amigo_id || null, reparto_num: x.num, importe_cent: Math.round(E.jugado_cent * x.num / E.den), es_custodio: E.formato !== 'electronico' && x.es_custodio, es_yo: x.es_yo })),
+    participantes: E.parts.map(x => ({ id: x.id, nombre: x.nombre.trim(), email: x.email, amigo_id: x.amigo_id || null, reparto_num: x.num, importe_cent: Math.floor(E.jugado_cent * x.num / E.den + 1e-6), es_custodio: E.formato !== 'electronico' && x.es_custodio, es_yo: x.es_yo })),
   };
   if (E.quitarFoto) p.foto_path = '';
   try {

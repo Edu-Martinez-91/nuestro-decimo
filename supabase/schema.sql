@@ -144,10 +144,10 @@ language sql stable set search_path = '' as $$
                       public.nd_caducidad(make_date(p_anio, 12, 22)))
 $$;
 
--- Importe en formato español: 1.234,5 → "1.234,50"; sin decimales si son ,00.
+-- Importe en formato español: 1.234,5 → "1.234,50"; sin decimales si son ,00. Truncado, nunca hacia arriba.
 create or replace function public.nd_eur(p numeric) returns text
 language sql immutable set search_path = '' as $$
-  select regexp_replace(translate(to_char(p, 'FM999,999,990.00'), ',.', '.,'), ',00$', '')
+  select regexp_replace(translate(to_char(trunc(p, 2), 'FM999,999,990.00'), ',.', '.,'), ',00$', '')
 $$;
 
 create or replace function public.nd_uid() returns uuid
@@ -363,7 +363,7 @@ begin
       v_num := coalesce((v_part ->> 'reparto_num')::int, (v_part ->> 'importe_cent')::int * v_den / v_jugado, 0);
     end if;
     if v_num < 0 then raise exception 'reparto_invalido'; end if;
-    v_imp := round(v_jugado::numeric * v_num / v_den)::int;
+    v_imp := floor(v_jugado::numeric * v_num / v_den)::int;   -- truncado: un tercio de 20 € se muestra 6,66 €
     v_amigo := nullif(v_part ->> 'amigo_id', '')::uuid;
     if v_amigo is not null and not public.nd_son_amigos(v_uid, v_amigo) then v_amigo := null; end if;
     v_orden := v_orden + 1;

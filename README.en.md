@@ -46,7 +46,7 @@ Every December it is the same story: a *décimo* split with your sister, another
 | | |
 |---|---|
 | 🎟️ **Add a ticket in seconds** | A big number and little else. Paper, online or a club share. Series, fraction, lottery office, code and photo only if you want them. The photo is deleted automatically once the claim period ends. |
-| 🤝 **Split the stake** | In euros, or equal shares in one tap. Shares are exact fractions: split three ways, each person holds exactly a third (not €6.67 + €6.67 + €6.66), and the prize is split the same way. |
+| 🤝 **Split the stake** | In euros, or equal shares in one tap. Shares are exact fractions: split three ways, each person holds exactly a third, and the prize is split the same way. Amounts are shown truncated, never rounded up (€6.66). |
 | ✉️ **Invite the others** | By WhatsApp, email, the phone's share menu or by copying the link. If you add their email, the invitation shows up when they sign in, even if they never open the link. |
 | 🔐 **Who keeps it** | For a paper ticket you choose who looks after it. That person commits to not losing it and to going with the other holders to claim it, all of them identifying as beneficiaries. |
 | 📜 **A record** | Every confirmation is stored with its date and time. If someone's share changes, they have to confirm it again. The record can be shared as text in one tap. |
