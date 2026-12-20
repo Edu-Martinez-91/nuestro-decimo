@@ -55,6 +55,7 @@ Every December it is the same story: a *décimo* split with your sister, another
 | ⏳ **Claim deadline** | A countdown to the last day to claim, with reminders 30, 7 and 1 day before. |
 | 👪 **Other people's tickets** | You can add and keep an eye on tickets you do not play yourself, such as your parents': you get the alert if they win and see what they take home, separately from your own. |
 | 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. From then on no link is needed to add them to another ticket: the invitation reaches them in the app and by email, and they just confirm it. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
+| 📸 **Import from photos** | Lots of tickets? Copy the instructions, paste them into your AI (ChatGPT, Claude, Gemini) with the photos, and paste its answer back into the app. Review each ticket and add them all at once. Anything that does not match the barcode is left unticked. |
 | 💬 **Comments** | Every ticket has its own thread for anything worth noting, such as where it is kept or who paid for it. |
 | 🌗 **Light, dark or system** | Chosen in Settings. |
 | 📅 **Every year** | Each Christmas opens its own season automatically. Earlier ones stay available. |

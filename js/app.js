@@ -189,6 +189,7 @@ function inicio() {
   } else {
     h += `<div class="lista">${lista.map(tarjeta).join('')}</div>`;
   }
+  if (s.abierto) h += `<button class="lnk importar-lnk" id="importar">${I.foto.replace('<svg', '<svg width="16" height="16"')} ¿Muchos décimos? Impórtalos desde fotos</button>`;
   h += `<p class="fuente">Plazo para cobrar los premios: hasta el ${fecha(s.fecha_caducidad)}.</p>`;
   h += nav(s.abierto);
   pintar(h);
@@ -196,6 +197,7 @@ function inicio() {
   $('#temp') && varios && ($('#temp').onclick = temporadas);
   $('#invs') && ($('#invs').onclick = () => invitacion(S.data.invitaciones[0].token));
   $('#avisos') && ($('#avisos').onclick = activarAvisos);
+  $('#importar') && ($('#importar').onclick = importar);
   $$('.decimo').forEach(b => b.onclick = () => { vibra(); detalle(b.dataset.id); });
 }
 
@@ -492,6 +494,136 @@ function constancia(d) {
   if (d.premio_billete) l.push('', `Premio: ${fmtEur(d.premio_billete / 10)} al décimo`);
   l.push('', `Apuntado el ${fechaHora(d.creado_at)}.`);
   return l.join('\n');
+}
+
+/* ───────────── Importar desde fotos (con cualquier IA) ───────────── */
+function promptImportar(anio) {
+  return `Vas a transcribir décimos y participaciones de la Lotería de Navidad ${anio} a partir de fotos. Responde SOLO con JSON válido, sin texto antes ni después, con esta forma:
+
+{"decimos":[{"numero":"57451","formato":"fisico","serie":78,"fraccion":5,"jugado":20,"codigo":"5102605078>0574518213","administracion":null,"comprado_por":null,"jugadores":[],"guarda":null,"notas":null,"duda":null}]}
+
+Reglas:
+- Un objeto por cada décimo o participación que veas, aunque haya varios en una foto.
+- numero: las 5 cifras, como texto y con ceros a la izquierda ("01513").
+- formato: "fisico" para décimos en papel (también los impresos en terminal), "electronico" para resguardos de compra online, "participacion" para papeletas de peñas, bares, asociaciones o recibos de quien tiene el décimo.
+- serie y fraccion: números si aparecen; si no, null.
+- jugado: euros que se juegan al número. Un décimo son 20. En participaciones, lo que «juega» sin donativo ni recargo (p. ej. «juega 4 €, donativo 1 €» → 4).
+- codigo: el número bajo el código de barras, el localizador o el nº de participación.
+- En los décimos oficiales ese código contiene fracción, serie y número: 51026 + FF (fracción) + SSS (serie) > 0 + NNNNN (número) + control. Úsalo para comprobar lo que lees.
+- administracion: la administración o entidad (peña, farmacia, asociación…), si aparece.
+- jugadores: déjalo vacío salvo que te diga quién juega; entonces [{"nombre":"Ana","parte":"1/2"}, …], con fracciones exactas ("1/3", no 0,33). Para decir que juego yo, usa "nombre":"yo".
+- guarda: quien guarda el décimo, si te lo digo.
+- notas: donativos, recargos o cualquier cosa útil.
+- duda: si algo no se lee bien o no cuadra con el código, explícalo aquí. No inventes nada.`;
+}
+
+// Saca el JSON de la respuesta de la IA (aunque venga entre ``` o con texto alrededor).
+function leerJSON(txt) {
+  const t = String(txt || '').replace(/```(?:json)?/gi, '').trim();
+  const i = Math.min(...['{', '['].map(c => t.indexOf(c)).filter(n => n >= 0));
+  const j = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+  if (!isFinite(i) || j < i) throw new Error('sin_json');
+  const v = JSON.parse(t.slice(i, j + 1));
+  const lista = Array.isArray(v) ? v : (v.decimos || v.participaciones || []);
+  if (!Array.isArray(lista) || !lista.length) throw new Error('sin_decimos');
+  return lista;
+}
+
+// Convierte un objeto de la IA en lo que guarda la app, con avisos si algo no cuadra.
+function aDecimo(o, anio, precio) {
+  const avisos = [];
+  const numero = String(o.numero ?? '').replace(/\D/g, '');
+  if (numero.length !== 5) avisos.push('El número no tiene 5 cifras');
+  const formato = ['fisico', 'electronico', 'participacion'].includes(o.formato) ? o.formato : 'fisico';
+  let jugado = Math.round((parseFloat(String(o.jugado ?? '').replace(',', '.')) || (formato === 'participacion' ? 0 : precio / 100)) * 100);
+  if (formato !== 'participacion') jugado = precio;
+  if (!(jugado > 0 && jugado <= precio)) avisos.push('Importe jugado no válido');
+  const serie = parseInt(o.serie) || '', fraccion = parseInt(o.fraccion) || '';
+  if (fraccion && (fraccion < 1 || fraccion > 10)) avisos.push('Fracción fuera de 1-10');
+  // Comprobación con el código de barras de los décimos oficiales.
+  const m = /^51026(\d{2})(\d{3})>0(\d{5})/.exec(String(o.codigo || '').replace(/\s/g, ''));
+  const antes = avisos.length;
+  if (m && formato === 'fisico') {
+    if (m[3] !== numero) avisos.push(`El código dice ${m[3]}`);
+    if (serie && +m[2] !== serie) avisos.push(`El código dice serie ${+m[2]}`);
+    if (fraccion && +m[1] !== fraccion) avisos.push(`El código dice fracción ${+m[1]}`);
+  }
+  const conflicto = avisos.length > antes;
+  // Reparto exacto a partir de fracciones («1/3») o de euros.
+  const me = yo();
+  const js = (Array.isArray(o.jugadores) && o.jugadores.length ? o.jugadores : [{ nombre: 'yo', parte: '1/1' }]).filter(x => x && String(x.nombre || '').trim());
+  const frac = js.map(x => { const t = String(x.parte ?? '').trim(); const f = /^(\d+)\s*\/\s*(\d+)$/.exec(t); if (f) return [+f[1], +f[2]]; const e = parseFloat(t.replace(',', '.').replace('€', '')); if (e > 0) return [Math.round(e * 100), jugado]; return [1, js.length]; });
+  const mcd = (a, b) => b ? mcd(b, a % b) : a, mcm = (a, b) => a / mcd(a, b) * b;
+  let den = frac.reduce((t, [, d]) => mcm(t, d), 1);
+  if (den > 100000) den = jugado;
+  const nums = frac.map(([n, d]) => Math.round(n * den / d));
+  if (nums.reduce((a, b) => a + b, 0) > den) avisos.push('Las partes suman más que el décimo');
+  const guarda = String(o.guarda || '').trim().toLowerCase();
+  const esYo = n => ['yo', 'tú', 'tu', 'me', 'mí'].includes(n.trim().toLowerCase()) || n.trim().toLowerCase() === (me.nombre || '').toLowerCase();
+  const participantes = js.map((x, i) => { const n = String(x.nombre).trim(); const yoMismo = esYo(n); return { nombre: yoMismo ? me.nombre : n, es_yo: yoMismo, reparto_num: nums[i], es_custodio: formato !== 'electronico' && !!guarda && (n.toLowerCase() === guarda || (yoMismo && esYo(guarda))) }; });
+  if (guarda && formato !== 'electronico' && !participantes.some(x => x.es_custodio)) participantes.push({ nombre: String(o.guarda).trim(), reparto_num: 0, es_custodio: true });
+  if (o.duda) avisos.push(String(o.duda));
+  const p = { anio, numero: +numero, formato, jugado_cent: jugado, serie, fraccion, codigo: o.codigo || '', administracion: o.administracion || '', comprado_por: o.comprado_por || '', reparto_den: den, participantes };
+  return { p, avisos, conflicto, crudo: numero, nota: o.notas ? String(o.notas) : '', ok: numero.length === 5 && jugado > 0 && nums.reduce((a, b) => a + b, 0) <= den };
+}
+
+function importar() {
+  const s = sorteo(S.anio);
+  if (!s || !s.abierto) return toast('Esta temporada ya no admite décimos nuevos');
+  const prompt = promptImportar(s.anio);
+  const el = hoja(`<div class="hoja-top"><h3>Importar décimos</h3><button class="icobtn" data-cerrar>${I.x}</button></div>
+    <div id="imp"></div>`, 'full');
+  const paso1 = () => {
+    $('#imp', el).innerHTML = `
+      <p class="muted" style="margin-top:0">Haz fotos de tus décimos y participaciones y deja que una IA los lea por ti. Después los revisas aquí antes de guardarlos.</p>
+      <div class="grupo pasos">
+        <div class="fila"><span class="avatar sm">1</span><span class="grow"><span class="t">Copia las instrucciones</span><span class="s" style="display:block">Le explican a la IA qué tiene que sacar de las fotos</span></span></div>
+        <div class="fila"><span class="avatar sm">2</span><span class="grow"><span class="t">Pégalas en tu IA con las fotos</span><span class="s" style="display:block">Si quieres, dile también quién juega: «todos a medias Roque y María Luisa»</span></span></div>
+        <div class="fila"><span class="avatar sm">3</span><span class="grow"><span class="t">Pega aquí su respuesta</span><span class="s" style="display:block">Revisas cada décimo y los apuntas todos de una vez</span></span></div>
+      </div>
+      <div class="btns"><button class="btn" id="copiar-prompt">${I.copiar} Copiar instrucciones</button></div>
+      <div class="chips" style="justify-content:center;margin-top:12px"><a class="chip" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="chip" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a class="chip" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
+      <div class="lbl">Respuesta de la IA</div>
+      <div class="grupo"><div class="field"><textarea class="campo" id="respuesta" rows="6" placeholder='{"decimos":[…]}' autocapitalize="off" spellcheck="false"></textarea></div></div>
+      <div class="btns"><button class="btn sec" id="revisar">Revisar</button></div>`;
+    $('#copiar-prompt', el).onclick = async () => { try { await navigator.clipboard.writeText(prompt); toast('Instrucciones copiadas', 'oro'); } catch (e) { compartirTexto(prompt, 'Instrucciones'); } };
+    $('#revisar', el).onclick = () => {
+      let lista;
+      try { lista = leerJSON($('#respuesta', el).value); } catch (e) { return toast('No encuentro décimos en ese texto. Pega la respuesta entera de la IA.'); }
+      paso2(lista.map(o => aDecimo(o, s.anio, s.precio_decimo_cent)));
+    };
+  };
+  const paso2 = items => {
+    items.forEach(x => x.sel = x.ok && !x.conflicto && !x.avisos.length);
+    const pinta = () => {
+      const n = items.filter(x => x.sel).length;
+      $('#imp', el).innerHTML = `
+        <p class="muted" style="margin-top:0">${items.length} ${items.length === 1 ? 'encontrado' : 'encontrados'}. Los que tienen avisos quedan desmarcados: compruébalos con el papel antes de marcarlos.</p>
+        <div class="grupo">${items.map((x, i) => {
+          const q = x.p.participantes.map(y => `${y.es_yo ? 'Tú' : y.nombre}${y.reparto_num ? ` ${fraccionTxt(y.reparto_num, x.p.reparto_den)}` : ''}${y.es_custodio ? ' (lo guarda)' : ''}`).join(', ');
+          return `<label class="fila imp-fila"><span class="toggle" style="width:44px"><input type="checkbox" data-sel="${i}" ${x.sel ? 'checked' : ''} ${x.ok ? '' : 'disabled'}><span></span></span>
+            <span class="grow"><span class="t num" style="font-size:20px">${x.crudo.length === 5 ? x.crudo : esc(x.crudo || '—')}</span>
+            <span class="s" style="display:block">${FORMATOS[x.p.formato]}${x.p.serie ? ` · serie ${x.p.serie}` : ''}${x.p.fraccion ? ` · fracción ${x.p.fraccion}` : ''}${x.p.formato === 'participacion' ? ` · ${cent(x.p.jugado_cent)}` : ''}${x.p.administracion ? ` · ${esc(x.p.administracion)}` : ''}</span>
+            <span class="s" style="display:block">${esc(q)}</span>
+            ${x.avisos.length ? `<span class="s" style="display:block;color:var(--warn)">${esc(x.avisos.join(' · '))}</span>` : ''}</span></label>`;
+        }).join('')}</div>
+        <div class="btns"><button class="btn oro" id="apuntar" ${n ? '' : 'disabled'}>Apuntar ${n} ${n === 1 ? 'décimo' : 'décimos'}</button><button class="btn sec" id="volver">Volver</button></div>`;
+      $$('[data-sel]', el).forEach(c => c.onchange = () => { items[+c.dataset.sel].sel = c.checked; pinta(); });
+      $('#volver', el).onclick = paso1;
+      $('#apuntar', el).onclick = async () => {
+        const b = $('#apuntar', el); b.disabled = true;
+        let hechos = 0, fallos = 0;
+        for (const x of items.filter(y => y.sel)) {
+          b.textContent = `Apuntando ${hechos + fallos + 1} de ${n}…`;
+          try { const d = await Net.call('nd_decimo_guardar', { p: x.p }); if (x.nota) await Net.call('nd_comentar', { p_decimo: d.id, p_texto: x.nota }); hechos++; } catch (e) { fallos++; }
+        }
+        cerrarHoja(); await cargar();
+        toast(fallos ? `Apuntados ${hechos}; ${fallos} no se pudieron guardar` : `Apuntados ${hechos} ${hechos === 1 ? 'décimo' : 'décimos'}`, fallos ? '' : 'oro');
+      };
+    };
+    pinta();
+  };
+  paso1();
 }
 
 async function compartirApp() {
@@ -907,6 +1039,8 @@ function ajustes() {
     <div class="lbl">Avisos</div>
     <div class="grupo"><label class="fila"><span class="grow"><span class="t">Premios y plazos</span><span class="s" style="display:block">Si tu décimo tiene premio y antes de que caduque</span></span><span class="toggle"><input type="checkbox" id="push" ${avisos ? 'checked' : ''}><span></span></span></label>
     ${avisos ? '<button class="fila lnk" id="prueba" style="width:100%;text-align:left;color:var(--tx)">Enviar un aviso de prueba</button>' : ''}</div>
+    <div class="lbl">Apuntar muchos de golpe</div>
+    <div class="grupo"><button class="fila" id="importar-aj" style="width:100%;text-align:left"><span class="grow"><span class="t">Importar varios décimos</span><span class="s" style="display:block">Desde fotos, con ChatGPT, Claude o Gemini</span></span><span style="color:var(--tx3);width:18px">${I.chev.replace('<svg', '<svg style="transform:rotate(-90deg)"')}</span></button></div>
     <div class="btns"><button class="btn" id="compartir-app">${I.compartir} Compartir la app</button><button class="btn sec" id="salir">Cerrar sesión</button></div>
     <p class="fuente">Los resultados se comprueban solos con la lista de RTVE, con unos minutos de retraso, durante el sorteo. Antes de cobrar, compruébalo en loteriasyapuestas.es.<br>El plazo para cobrar es de 3 meses desde el día siguiente al sorteo.</p>`);
   $('#nombre', el).onchange = async e => { try { await Net.call('nd_perfil_nombre', { p_nombre: e.target.value }); S.data.me.nombre = e.target.value.trim(); render(); toast('Nombre guardado'); } catch (er) { toast(errTxt(er)); } };
@@ -914,6 +1048,7 @@ function ajustes() {
   $('#push', el).onchange = async e => { if (e.target.checked) { localStorage.removeItem('nd_avisos_no'); await activarAvisos(); } else { await desactivarAvisos(); toast('Avisos desactivados'); } ajustes(); };
   $('#prueba', el) && ($('#prueba', el).onclick = async () => { try { const r = await Net.pushPrueba(); toast(r && r.enviados ? 'Aviso enviado' : 'No hay ningún dispositivo suscrito'); } catch (e) { toast('No se ha podido enviar'); } });
   $('#compartir-app', el).onclick = compartirApp;
+  $('#importar-aj', el).onclick = importar;
   $('#salir', el).onclick = async () => { await desactivarAvisos(); await Net.signOut(); location.reload(); };
 }
 

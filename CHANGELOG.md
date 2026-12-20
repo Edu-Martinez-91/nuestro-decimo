@@ -4,6 +4,7 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
 ## 20/12/2026 — Reparto exacto
 
+- **Importar muchos décimos desde fotos.** La app da unas instrucciones para pegar en ChatGPT, Claude o Gemini junto con las fotos. La respuesta (un JSON) se pega en la app, que enseña cada décimo para revisarlo y los apunta todos de una vez. Comprueba número, serie y fracción con el código de barras, y deja desmarcado lo que no cuadra.
 - **Cambiar quién guarda el décimo** entre personas que ya estaban en él ya se guarda bien (antes daba error).
 - **Quien solo guardaba el décimo puede pasar a jugar**: se toca «No juega · lo guarda» y entra en el reparto.
 - **Reconfirmar una parte**: si cambia la parte de alguien que ya la había confirmado, se le avisa de que ha cambiado (en la app, en el móvil y por correo) y vuelve a confirmarla.
