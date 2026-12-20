@@ -4,6 +4,7 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
 ## 20/12/2026 — Reparto exacto
 
+- **Dónde saldrán los resultados.** Bajo la cuenta atrás del sorteo se explica que ahí aparecerán los números premiados según salgan del bombo y lo que te llevas de tus décimos premiados.
 - **Importes truncados.** Los importes nunca se redondean hacia arriba: un tercio de 20 € se muestra como 6,66 €, aunque la parte siga siendo un tercio exacto.
 - **Editar importes es más rápido.** Al tocar un importe se selecciona entero y lo que escribes lo sustituye.
 - **Ningún toque se pierde.** Tras escribir un importe, el siguiente botón responde al primer toque.

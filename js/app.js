@@ -202,8 +202,9 @@ function inicio() {
 function estadoSorteo(s, lista) {
   const hoy = S.data.hoy;
   const falta = dias(hoy, s.fecha_sorteo);
-  if (falta > 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>${falta === 1 ? 'El sorteo es mañana' : `Faltan ${falta} días para el sorteo`}</b><span class="muted">${fecha(s.fecha_sorteo)} a las 9:00</span></span></div>`;
-  if (s.estado <= 1 && falta === 0 && s.estado === 0) return `<div class="banda"><span class="vivo"></span><span><b>Hoy es el sorteo</b><span class="muted">Empieza a las 9:00 · la lista se actualiza sola</span></span></div>`;
+  const aqui = `<span class="explica">Aquí irán apareciendo los números premiados según salgan del bombo y, si alguno de tus décimos tiene premio, lo que te llevas. También te avisamos en el móvil si activas los avisos.</span>`;
+  if (falta > 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>${falta === 1 ? 'El sorteo es mañana' : `Faltan ${falta} días para el sorteo`}</b><span class="muted">${fecha(s.fecha_sorteo)} a las 9:00</span>${aqui}</span></div>`;
+  if (s.estado <= 1 && falta === 0 && s.estado === 0) return `<div class="banda"><span class="vivo"></span><span><b>Hoy es el sorteo</b><span class="muted">Empieza a las 9:00 · la lista se actualiza sola</span>${aqui}</span></div>`;
   if (s.estado === 1) return `<div class="banda"><span class="vivo"></span><span><b>En directo</b><span class="muted">Los premios se van comprobando solos${s.actualizado_at ? ' · ' + new Date(s.actualizado_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : ''}</span></span></div>`;
   const quedan = dias(hoy, s.fecha_caducidad);
   if (quedan < 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>Plazo de cobro terminado</b><span class="muted">Acabó el ${fecha(s.fecha_caducidad)}</span></span></div>`;
