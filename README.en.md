@@ -45,7 +45,7 @@ Every December it is the same story: a *décimo* split with your sister, another
 
 | | |
 |---|---|
-| 🎟️ **Add a ticket in seconds** | A big number and little else. Paper, online or a club share. Series, fraction, lottery office, code and photo only if you want them. |
+| 🎟️ **Add a ticket in seconds** | A big number and little else. Paper, online or a club share. Series, fraction, lottery office, code and photo only if you want them. The photo is deleted automatically once the claim period ends. |
 | 🤝 **Split the stake** | In euros, with the percentage next to it. Equal shares in one tap, odd cent included. |
 | ✉️ **Invite the others** | By WhatsApp, email, the phone's share menu or by copying the link. If you add their email, the invitation shows up when they sign in, even if they never open the link. |
 | 🔐 **Who keeps it** | For a paper ticket you choose who looks after it. That person commits to not losing it and to going with the other holders to claim it, all of them identifying as beneficiaries. |
@@ -108,7 +108,7 @@ That is the figure the app shows under «Te llevas» (what you take home).
 
 - **No build step and no client dependencies.** Static files, served as they are.
 - **Security on the server.** The client never touches the tables. Every function checks who is calling and whether they belong to the ticket.
-- **Privacy.** A ticket is visible only to whoever added it and to those who confirmed their share. The friends panel shows counts only, never amounts from tickets you do not share.
+- **Privacy.** A ticket is visible only to whoever added it and to those who confirmed their share. Photos are stored privately and deleted the day after the last day to claim. The friends panel shows counts only, never amounts from tickets you do not share.
 - **Local simulator.** Without Supabase configured, the whole app runs in the browser with test data.
 
 ## Run your own

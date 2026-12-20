@@ -4,7 +4,7 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
 ## 20/12/2026 — Primera versión
 
-- **Décimos de Navidad compartidos.** Se apunta el número y su formato (físico, online o participación de una peña), quién juega y cuánto. Serie, fracción, administración, código y foto son opcionales.
+- **Décimos de Navidad compartidos.** Se apunta el número y su formato (físico, online o participación de una peña), quién juega y cuánto. Serie, fracción, administración, código y foto son opcionales. La foto se borra sola al día siguiente del último día de cobro.
 - **Invitaciones** por WhatsApp, correo, el menú de compartir del móvil o un enlace. Cada persona confirma su parte con su cuenta de Google y queda constancia con fecha y hora. Si se cambia una parte ya confirmada, hay que volver a confirmarla.
 - **Custodio del décimo físico**, que se compromete a no perderlo y a ir con el resto de titulares a cobrarlo.
 - **Constancia compartible** con todos los titulares, sus partes y sus confirmaciones.

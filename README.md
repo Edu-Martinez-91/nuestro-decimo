@@ -43,7 +43,7 @@ Cada diciembre pasa lo mismo: un décimo a medias con tu hermana, otro a cuartos
 
 | | |
 |---|---|
-| 🎟️ **Apunta un décimo en segundos** | El número en grande y poco más. Físico, online o participación de una peña. Serie, fracción, administración, código y foto, solo si los quieres. |
+| 🎟️ **Apunta un décimo en segundos** | El número en grande y poco más. Físico, online o participación de una peña. Serie, fracción, administración, código y foto, solo si los quieres. La foto se borra sola al terminar el plazo de cobro. |
 | 🤝 **Reparte la participación** | En euros, con el porcentaje al lado. A partes iguales con un toque, céntimo suelto incluido. |
 | ✉️ **Invita a los demás** | Por WhatsApp, por correo, con el menú de compartir del móvil o copiando el enlace. Si pones su correo, la invitación le aparece al entrar aunque no abra el enlace. |
 | 🔐 **Quién lo guarda** | En un décimo físico se elige quién lo custodia. Esa persona se compromete a no perderlo y a ir con el resto de titulares a cobrarlo, identificándose todos como beneficiarios. |
@@ -106,7 +106,7 @@ Es la cifra que muestra la app en «Te llevas».
 
 - **Sin build ni dependencias en el cliente.** Archivos estáticos que se sirven tal cual.
 - **Seguridad en el servidor.** El cliente nunca toca las tablas. Cada función comprueba quién llama y si es miembro del décimo.
-- **Privacidad.** Un décimo solo lo ven quien lo apunta y quienes confirman su parte. En el panel de amigos solo hay recuentos, nunca importes de décimos que no compartís.
+- **Privacidad.** Un décimo solo lo ven quien lo apunta y quienes confirman su parte. Las fotos se guardan en privado y se borran al día siguiente del último día de cobro. En el panel de amigos solo hay recuentos, nunca importes de décimos que no compartís.
 - **Simulador local.** Sin Supabase configurado, la app funciona entera en el navegador con datos de prueba.
 
 ## Montarlo tú

@@ -1,7 +1,7 @@
 // Nuestro décimo — resultados del Sorteo de Navidad y avisos push.
 //
 // La llama pg_cron (cabecera x-nd-cron) cada minuto durante el sorteo y una vez
-// al día el resto de la temporada. También la puede llamar un usuario con su
+// al día el resto de la temporada. Pasado el plazo de cobro, borra las fotos. También la puede llamar un usuario con su
 // sesión para recibir una notificación de prueba ({"accion":"prueba"}).
 //
 // Fuente: espejo público de los resultados de RTVE en
@@ -106,7 +106,23 @@ async function actualizar() {
   avisos = avisos.concat(rec ?? []);
   salida.avisos = avisos.length;
   salida.push = await enviar(avisos);
+  salida.fotos_borradas = await purgarFotos();
   return salida;
+}
+
+// Pasado el plazo de cobro, las fotos no sirven: se borra la carpeta entera del décimo.
+async function purgarFotos() {
+  const { data: cad, error } = await sb.rpc("nd_fotos_caducadas");
+  if (error || !cad?.length) return 0;
+  const hechos: string[] = [];
+  for (const d of cad as { id: string }[]) {
+    const { data: objs } = await sb.storage.from("nd-decimos").list(d.id, { limit: 100 });
+    const rutas = (objs ?? []).map((o) => `${d.id}/${o.name}`);
+    const { error: e } = rutas.length ? await sb.storage.from("nd-decimos").remove(rutas) : { error: null };
+    if (!e) hechos.push(d.id);
+  }
+  if (hechos.length) await sb.rpc("nd_fotos_purgadas", { p_ids: hechos });
+  return hechos.length;
 }
 
 Deno.serve(async (req) => {

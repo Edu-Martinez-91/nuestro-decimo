@@ -10,6 +10,7 @@ const cent = c => fmtEur(c / 100);
 const pct = (c, total) => { const p = c / total * 100; return (Math.round(p * 10) / 10).toLocaleString('es-ES') + ' %'; };
 const fecha = (d, año = true) => new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(año ? { year: 'numeric' } : {}) }).replace('.', '');
 const fechaHora = d => new Date(d).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const manana = d => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const dias = (de, a) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 86400000);
 const inicial = n => (String(n || '?').trim()[0] || '?').toUpperCase();
 const nombres = arr => arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' y ' + arr[arr.length - 1];
@@ -393,7 +394,7 @@ async function detalle(id, scroll) {
   </div>`;
   const datos = [['Lo compró', d.comprado_por], [d.formato === 'participacion' ? 'Entidad' : 'Administración', d.administracion], [d.formato === 'electronico' ? 'Localizador' : d.formato === 'participacion' ? 'Nº de participación' : 'Código', d.codigo], ['Apuntado por', d.mio ? 'Tú' : d.creador]].filter(x => x[1]);
   h += `<div class="lbl">Datos</div><div class="grupo">${datos.map(([k, v]) => `<div class="fila"><span class="grow"><span class="s" style="display:block">${k}</span><span>${esc(v)}</span></span></div>`).join('')}</div>`;
-  if (d.foto_path) h += `<div class="lbl">Foto</div><button class="foto" id="verfoto"><span class="spin"></span></button>`;
+  if (d.foto_path) h += `<div class="lbl">Foto<span class="muted">se borrará el ${fecha(manana(s.fecha_caducidad))}</span></div><button class="foto" id="verfoto"><span class="spin"></span></button>`;
   h += `<div class="lbl">Comentarios<span class="muted">los ven todos los que juegan</span></div>
   <div class="grupo" id="coments">${(d.comentarios || []).map(c => `<div class="fila coment"><span class="avatar xs" style="border:0">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(c.autor))}</span>
     <span class="grow"><span class="s" style="display:block"><b style="color:var(--tx)">${esc(c.es_mio ? 'Tú' : c.autor)}</b> · ${fechaHora(c.creado_at)}</span><span class="texto">${esc(c.texto)}</span></span>${c.es_mio ? `<button class="quitar" data-bc="${c.id}" aria-label="Borrar">${I.x}</button>` : ''}</div>`).join('')}
@@ -579,7 +580,7 @@ function pintarEditor(el) {
       <div class="field"><label>${E.formato === 'participacion' ? 'Entidad (peña, asociación…)' : 'Administración'}</label><input class="campo" data-c="administracion" value="${esc(E.administracion)}" placeholder="${E.formato === 'participacion' ? 'Peña El Bombo' : 'Nº 5 de Madrid, Doña Manolita…'}"></div>
       <div class="field"><label>${E.formato === 'electronico' ? 'Localizador' : E.formato === 'participacion' ? 'Nº de participación' : 'Código del décimo'}</label><input class="campo num" data-c="codigo" value="${esc(E.codigo)}" placeholder="—"></div>
     </div>
-    <div class="lbl">Foto del décimo<span class="muted">sirve de prueba</span></div>
+    <div class="lbl">Foto del décimo<span class="muted">se borra al acabar el plazo de cobro</span></div>
     <label class="foto" id="fotobox">${E.fotoUrl || E.foto_path ? `<img id="fotoimg" alt="">` : `<span style="display:flex;align-items:center;gap:8px">${I.foto.replace('<svg', '<svg width="22" height="22"')} Añadir foto</span>`}<input type="file" accept="image/*" id="fotoin" hidden></label>
     ${E.fotoUrl || E.foto_path ? '<button class="btn peligro" id="quitafoto">Quitar foto</button>' : ''}` : ''}
     <div style="height:40px"></div>`;
@@ -660,7 +661,7 @@ async function guardar(el) {
     let d = await Net.call('nd_decimo_guardar', { p });
     if (E.quitarFoto) Net.borrarFoto(E.quitarFoto).catch(() => {});
     if (E.fotoBlob) {
-      try { const path = await Net.subirFoto(d.id, E.fotoBlob); d = await Net.call('nd_decimo_guardar', { p: { ...p, id: d.id, foto_path: path, participantes: d.participantes.map(x => ({ id: x.id, nombre: x.nombre, email: x.email, importe_cent: x.importe_cent, es_custodio: x.es_custodio, es_yo: x.es_yo })) } }); }
+      try { const vieja = E.foto_path; const path = await Net.subirFoto(d.id, E.fotoBlob); if (vieja) Net.borrarFoto(vieja).catch(() => {}); d = await Net.call('nd_decimo_guardar', { p: { ...p, id: d.id, foto_path: path, participantes: d.participantes.map(x => ({ id: x.id, nombre: x.nombre, email: x.email, importe_cent: x.importe_cent, es_custodio: x.es_custodio, es_yo: x.es_yo })) } }); }
       catch (e) { toast('El décimo se ha guardado, pero no la foto'); }
     }
     vibra();

@@ -158,6 +158,12 @@ language sql stable security definer set search_path = '' as $$
       or exists (select 1 from public.nd_participantes p where p.decimo_id = p_decimo and p.user_id = p_user and p.estado = 'aceptado')
 $$;
 
+-- Las políticas del bucket no ven las tablas (RLS sin políticas): consultan con estas funciones.
+create or replace function public.nd_es_creador(p_decimo uuid, p_user uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.nd_decimos d where d.id = p_decimo and d.creado_por = p_user)
+$$;
+
 -- JSON de un décimo tal como lo ve p_user.
 create or replace function public.nd_decimo_json(p_id uuid, p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -594,6 +600,21 @@ begin
       ));
 end $$;
 
+-- ───────────────────────── Purga de fotos ─────────────────────────
+-- Las fotos solo sirven mientras se puede cobrar: al día siguiente del último día de
+-- cobro, la función nd-resultados borra la carpeta del décimo y limpia foto_path.
+
+create or replace function public.nd_fotos_caducadas() returns table (id uuid, foto_path text)
+language sql stable security definer set search_path = '' as $$
+  select d.id, d.foto_path from public.nd_decimos d join public.nd_sorteos s on s.anio = d.anio
+  where d.foto_path is not null and public.nd_hoy() > s.fecha_caducidad
+$$;
+
+create or replace function public.nd_fotos_purgadas(p_ids uuid[]) returns void
+language sql security definer set search_path = '' as $$
+  update public.nd_decimos set foto_path = null where id = any(p_ids)
+$$;
+
 -- ───────────────────────── Permisos ─────────────────────────
 
 revoke all on function public.nd_cargar_premios(int, int, jsonb, jsonb) from public, anon, authenticated;
@@ -603,8 +624,12 @@ revoke all on function public.nd_decimo_json(uuid, uuid) from public, anon, auth
 revoke all on function public.nd_es_miembro(uuid, uuid) from public, anon;
 revoke all on function public.nd_miembros() from public, anon, authenticated;
 revoke all on function public.nd_cifras(uuid, int) from public, anon, authenticated;
-grant execute on function public.nd_es_miembro(uuid, uuid) to authenticated;  -- lo usan las políticas del bucket
-grant execute on function public.nd_cargar_premios(int, int, jsonb, jsonb), public.nd_recordatorios() to service_role;
+revoke all on function public.nd_es_creador(uuid, uuid) from public, anon;
+grant execute on function public.nd_es_miembro(uuid, uuid), public.nd_es_creador(uuid, uuid) to authenticated;  -- las usan las políticas del bucket
+revoke all on function public.nd_fotos_caducadas() from public, anon, authenticated;
+revoke all on function public.nd_fotos_purgadas(uuid[]) from public, anon, authenticated;
+grant execute on function public.nd_cargar_premios(int, int, jsonb, jsonb), public.nd_recordatorios(),
+  public.nd_fotos_caducadas(), public.nd_fotos_purgadas(uuid[]) to service_role;
 
 do $$ declare f text; begin
   foreach f in array array['nd_estado()', 'nd_perfil_nombre(text)', 'nd_decimo_guardar(jsonb)', 'nd_decimo_borrar(uuid)',
@@ -628,7 +653,7 @@ create policy nd_fotos_ver on storage.objects for select to authenticated
   using (bucket_id = 'nd-decimos' and public.nd_es_miembro(((storage.foldername(name))[1])::uuid, auth.uid()));
 drop policy if exists nd_fotos_subir on storage.objects;
 create policy nd_fotos_subir on storage.objects for insert to authenticated
-  with check (bucket_id = 'nd-decimos' and exists (select 1 from public.nd_decimos d where d.id = ((storage.foldername(name))[1])::uuid and d.creado_por = auth.uid()));
+  with check (bucket_id = 'nd-decimos' and public.nd_es_creador(((storage.foldername(name))[1])::uuid, auth.uid()));
 drop policy if exists nd_fotos_borrar on storage.objects;
 create policy nd_fotos_borrar on storage.objects for delete to authenticated
-  using (bucket_id = 'nd-decimos' and exists (select 1 from public.nd_decimos d where d.id = ((storage.foldername(name))[1])::uuid and d.creado_por = auth.uid()));
+  using (bucket_id = 'nd-decimos' and public.nd_es_creador(((storage.foldername(name))[1])::uuid, auth.uid()));

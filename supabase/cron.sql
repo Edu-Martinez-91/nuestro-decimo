@@ -27,3 +27,4 @@ select cron.schedule('nd-sorteo',    '* 8-14 22 12 *',    'select public.nd_lanz
 select cron.schedule('nd-tarde',     '*/10 15-22 22 12 *', 'select public.nd_lanzar()'); -- 22/12 por la tarde: cada 10 min
 select cron.schedule('nd-diciembre', '7 * 23-31 12 *',    'select public.nd_lanzar()');  -- lista oficial: cada hora hasta fin de año
 select cron.schedule('nd-plazos',    '5 9 * 1-3 *',       'select public.nd_lanzar()');  -- ene-mar: recordatorios de cobro a diario
+select cron.schedule('nd-purga',     '5 9 1-10 4 *',      'select public.nd_lanzar()');  -- primeros días de abril: borra las fotos caducadas
