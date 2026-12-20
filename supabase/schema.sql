@@ -611,6 +611,18 @@ end $$;
 
 
 
+-- ¿Lo compró esta persona? Se compara «quién lo compró» con su nombre de perfil o con el
+-- nombre que tiene en ese décimo (es lo que ponen los botones del editor).
+create or replace function public.nd_compro(p_user uuid, p_decimo uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.nd_decimos d
+    where d.id = p_decimo and d.comprado_por is not null and (
+      lower(trim(d.comprado_por)) = (select lower(trim(nombre)) from public.nd_perfiles where user_id = p_user)
+      or exists (select 1 from public.nd_participantes p where p.decimo_id = d.id and p.user_id = p_user
+                 and lower(trim(p.nombre)) = lower(trim(d.comprado_por)))))
+$$;
+
 create or replace function public.nd_amigos() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare v_uid uuid := public.nd_uid();
@@ -618,12 +630,15 @@ begin
   return (
     with m as (select * from public.nd_miembros()),
     j as (
-      select b.user_id, count(distinct a.decimo_id) n, max(a.anio) ultimo, min(a.anio) primero
+      select b.user_id, count(distinct a.decimo_id) n, max(a.anio) ultimo, min(a.anio) primero,
+        count(distinct a.decimo_id) filter (where public.nd_compro(v_uid, a.decimo_id)) compre_yo,
+        count(distinct a.decimo_id) filter (where public.nd_compro(b.user_id, a.decimo_id)) compro_amiga
       from m a join m b on a.decimo_id = b.decimo_id and b.user_id <> a.user_id
       where a.user_id = v_uid group by b.user_id
     )
     select coalesce(jsonb_agg(jsonb_build_object('id', j.user_id, 'nombre', coalesce(pf.nombre, 'Sin nombre'), 'avatar', pf.avatar,
-      'juntos', j.n, 'ultimo', j.ultimo, 'primero', j.primero) order by j.ultimo desc, j.n desc, pf.nombre), '[]'::jsonb)
+      'juntos', j.n, 'ultimo', j.ultimo, 'primero', j.primero, 'compre_yo', j.compre_yo, 'compro_amiga', j.compro_amiga)
+      order by j.ultimo desc, j.n desc, pf.nombre), '[]'::jsonb)
     from j left join public.nd_perfiles pf on pf.user_id = j.user_id);
 end $$;
 
@@ -671,6 +686,8 @@ begin
       'amiga', public.nd_cifras(p_amigo, p_anio),
       'juntos', jsonb_build_object(
         'total', (select count(*) from cd),
+        'compre_yo', (select count(*) from cd where public.nd_compro(v_uid, cd.id)),
+        'compro_amiga', (select count(*) from cd where public.nd_compro(p_amigo, cd.id)),
         'anio', (select count(*) from cd where anio = p_anio),
         'anios', (select count(distinct anio) from cd),
         'desde', (select min(anio) from cd),
@@ -715,6 +732,7 @@ revoke all on function public.nd_decimo_json(uuid, uuid) from public, anon, auth
 revoke all on function public.nd_es_miembro(uuid, uuid) from public, anon;
 revoke all on function public.nd_miembros() from public, anon, authenticated;
 revoke all on function public.nd_cifras(uuid, int) from public, anon, authenticated;
+revoke all on function public.nd_compro(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.nd_son_amigos(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.nd_invitaciones_por_avisar(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.nd_es_creador(uuid, uuid) from public, anon;

@@ -82,6 +82,7 @@ const MockNet = (() => {
   });
   // Miembros de cada décimo: quien lo apunta y quien confirma su parte.
   const miembros = d => { const m = []; d.decimos.forEach(x => m.push({ decimo_id: x.id, anio: x.anio, user_id: x.creado_por })); d.parts.forEach(p => { if (p.user_id && p.estado === 'aceptado') { const x = d.decimos.find(y => y.id === p.decimo_id); if (x && !m.some(z => z.decimo_id === x.id && z.user_id === p.user_id)) m.push({ decimo_id: x.id, anio: x.anio, user_id: p.user_id }); } }); return m; };
+  const compro = (d, u, x) => { if (!x.comprado_por) return false; const c = x.comprado_por.trim().toLowerCase(); return ((d.perfiles[u] || {}).nombre || '').trim().toLowerCase() === c || d.parts.some(p => p.decimo_id === x.id && p.user_id === u && p.nombre.trim().toLowerCase() === c); };
   const moda = arr => { const c = {}; arr.forEach(v => c[v] = (c[v] || 0) + 1); const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k === undefined ? null : +k; };
   const cifras = (d, u, anio) => {
     const j = d.parts.filter(p => p.user_id === u && p.estado === 'aceptado' && (p.reparto_num ?? p.importe_cent) > 0).map(p => ({ p, x: d.decimos.find(y => y.id === p.decimo_id) })).filter(o => o.x);
@@ -162,7 +163,7 @@ const MockNet = (() => {
     nd_comentario_borrar({ p_id }) { const u = need(), d = load(); const n = d.coments.length; d.coments = d.coments.filter(c => !(c.id === p_id && c.user_id === u)); if (n === d.coments.length) throw new Error('sin_acceso'); save(d); },
     nd_amigos() {
       const u = need(), d = load(), m = miembros(d), mios = m.filter(z => z.user_id === u).map(z => z.decimo_id), r = {};
-      m.filter(z => z.user_id !== u && mios.includes(z.decimo_id)).forEach(z => { const a = r[z.user_id] || (r[z.user_id] = { id: z.user_id, nombre: (d.perfiles[z.user_id] || {}).nombre || 'Sin nombre', avatar: null, juntos: 0, ultimo: 0, primero: 9999 }); a.juntos++; a.ultimo = Math.max(a.ultimo, z.anio); a.primero = Math.min(a.primero, z.anio); });
+      m.filter(z => z.user_id !== u && mios.includes(z.decimo_id)).forEach(z => { const a = r[z.user_id] || (r[z.user_id] = { id: z.user_id, nombre: (d.perfiles[z.user_id] || {}).nombre || 'Sin nombre', avatar: null, juntos: 0, ultimo: 0, primero: 9999 }); a.juntos++; a.ultimo = Math.max(a.ultimo, z.anio); a.primero = Math.min(a.primero, z.anio); const x = d.decimos.find(y => y.id === z.decimo_id); a.compre_yo = (a.compre_yo || 0) + (compro(d, u, x) ? 1 : 0); a.compro_amiga = (a.compro_amiga || 0) + (compro(d, z.user_id, x) ? 1 : 0); });
       return Object.values(r).sort((a, b) => b.ultimo - a.ultimo || b.juntos - a.juntos);
     },
     nd_amigo({ p_amigo, p_anio }) {
@@ -175,7 +176,7 @@ const MockNet = (() => {
       return {
         amigo: { id: p_amigo, nombre: (d.perfiles[p_amigo] || {}).nombre || 'Sin nombre', avatar: null }, anio: p_anio,
         yo: cifras(d, u, p_anio), amiga: cifras(d, p_amigo, p_anio),
-        juntos: { total: cd.length, anio: cd.filter(x => x.anio === p_anio).length, anios: new Set(cd.map(x => x.anio)).size, desde: Math.min(...cd.map(x => x.anio)), premiados: cd.filter(x => x.importe_billete).length, premio: cd.filter(x => x.importe_billete).reduce((t, x) => t + x.importe_billete / 10 * x.jugado_cent / 2000, 0), terminacion: moda(cd.map(x => x.numero % 10)), repetido: rep, guarda_yo: guarda(u), guarda_amiga: guarda(p_amigo), ultimos: cd.sort((a, b) => b.anio - a.anio).slice(0, 12).map(x => ({ id: x.id, anio: x.anio, numero: x.numero, premio_billete: x.importe_billete })) },
+        juntos: { total: cd.length, compre_yo: cd.filter(x => compro(d, u, x)).length, compro_amiga: cd.filter(x => compro(d, p_amigo, x)).length, anio: cd.filter(x => x.anio === p_anio).length, anios: new Set(cd.map(x => x.anio)).size, desde: Math.min(...cd.map(x => x.anio)), premiados: cd.filter(x => x.importe_billete).length, premio: cd.filter(x => x.importe_billete).reduce((t, x) => t + x.importe_billete / 10 * x.jugado_cent / 2000, 0), terminacion: moda(cd.map(x => x.numero % 10)), repetido: rep, guarda_yo: guarda(u), guarda_amiga: guarda(p_amigo), ultimos: cd.sort((a, b) => b.anio - a.anio).slice(0, 12).map(x => ({ id: x.id, anio: x.anio, numero: x.numero, premio_billete: x.importe_billete })) },
       };
     },
   };
