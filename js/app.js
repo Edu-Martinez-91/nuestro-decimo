@@ -515,6 +515,10 @@ function enlace(token) { return location.origin + location.pathname + '#i=' + to
 function mensaje(d, x) {
   const s = sorteo(d.anio);
   const c = d.participantes.find(y => y.es_custodio);
+  if (!numDe(x)) {
+    const js = d.participantes.filter(y => numDe(y) > 0 && y.estado !== 'rechazado').map(y => y.es_yo ? 'yo' : y.nombre.split(' ')[0]);
+    return `Hola ${x.nombre.split(' ')[0]}, te he apuntado como la persona que guarda el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}${js.length ? ` (lo jugamos ${nombres(js)})` : ''}.\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
+  }
   return `Hola ${x.nombre.split(' ')[0]}, te he apuntado en el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).${c ? (c.es_yo ? ' Lo guardo yo.' : c.id === x.id ? ' Lo guardas tú.' : ` Lo guarda ${c.nombre}.`) : ''}\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
 }
 function invitar(id) {
@@ -550,14 +554,16 @@ async function invitacion(token) {
   let pie;
   if (inv.es_mia || inv.ya_miembro) pie = `<p class="muted" style="text-align:center">Ya participas en este décimo.</p><button class="btn sec" data-cerrar>Cerrar</button>`;
   else if (inv.ocupada) pie = `<p class="muted" style="text-align:center">${ERRORES.invitacion_ocupada}</p><button class="btn sec" data-cerrar>Cerrar</button>`;
-  else pie = `<button class="btn oro" id="si">${I.ok} Confirmo mi parte</button><button class="btn sec" id="no">No es mío</button>`;
+  else pie = `<button class="btn oro" id="si">${I.ok} ${numDe(x) ? 'Confirmo mi parte' : 'Confirmo que lo guardo'}</button><button class="btn sec" id="no">${numDe(x) ? 'No es mío' : 'No lo guardo yo'}</button>`;
   const el = hoja(`<div class="hoja-top"><span class="small muted">${esc(d.creador || 'Alguien')} te ha incluido</span><button class="icobtn" data-cerrar>${I.x}</button></div>
     <div class="hero"><div class="n num">${pad(d.numero)}</div><div class="meta">${FORMATOS[d.formato]} · Navidad ${d.anio}</div></div>
-    <div class="tuparte"><div class="card"><div class="k">${esc(x.nombre)}, juegas</div><div class="v num">${cent(jug(d, x))}</div><div class="small muted">${parteTxt(d, x)}</div></div>
-    <div class="card"><div class="k">Si toca el Gordo</div><div class="v num">${fmtEur(Premios.parte(Premios.POR_BILLETE.gordo, fr(d, x)).neto)}</div><div class="small muted">netos para ti</div></div></div>
+    ${numDe(x) ? `<div class="tuparte"><div class="card"><div class="k">${esc(x.nombre)}, juegas</div><div class="v num">${cent(jug(d, x))}</div><div class="small muted">${parteTxt(d, x)}</div></div>
+    <div class="card"><div class="k">Si toca el Gordo</div><div class="v num">${fmtEur(Premios.parte(Premios.POR_BILLETE.gordo, fr(d, x)).neto)}</div><div class="small muted">netos para ti</div></div></div>`
+    : `<div class="tuparte"><div class="card"><div class="k">${esc(x.nombre)}</div><div class="v num" style="font-size:18px;margin-top:6px">Lo guardas tú</div><div class="small muted">no juegas</div></div>
+    <div class="card"><div class="k">Si toca el Gordo</div><div class="v num">${fmtEur(Premios.parte(Premios.POR_BILLETE.gordo, d.jugado_cent / s.precio_decimo_cent).neto)}</div><div class="small muted">netos para sus titulares</div></div></div>`}
     ${otros.length ? `<div class="lbl">Con</div><div class="grupo">${otros.map(y => `<div class="fila"><span class="avatar sm">${esc(inicial(y.nombre))}</span><span class="grow"><span class="t">${esc(y.nombre)}</span><span class="s" style="display:block">${numDe(y) ? cent(jug(d, y)) : 'No juega'}${y.es_custodio ? ' · lo guarda' : ''}</span></span></div>`).join('')}</div>` : ''}
     ${c ? `<p class="aviso-txt">${c.id === x.id ? '<b>Tú guardas el décimo físico.</b> Al confirmar te comprometes a no perderlo y a ir con el resto de titulares a cobrarlo, identificándoos todos como beneficiarios.' : `${esc(c.nombre)} guarda el décimo físico y se compromete a ir con el resto de titulares a cobrarlo.`}</p>` : ''}
-    <p class="aviso-txt">Al confirmar queda constancia, con fecha y hora, de que juegas esta parte. Te avisaremos si toca.</p>
+    <p class="aviso-txt">Al confirmar queda constancia, con fecha y hora, ${numDe(x) ? 'de que juegas esta parte' : 'de que guardas el décimo'}. Te avisaremos si toca.</p>
     <div class="btns">${pie}</div>`);
   const resp = async ok => {
     try { await Net.call('nd_invitacion_responder', { p_token: token, p_acepto: ok }); vibra(); cerrarHoja(); toast(ok ? 'Participación confirmada' : 'Invitación rechazada', ok ? 'oro' : ''); await cargar(); }
@@ -576,7 +582,7 @@ function editor(d) {
     id: d.id, anio: d.anio, numero: pad(d.numero), formato: d.formato, jugado_cent: d.jugado_cent, serie: d.serie || '', fraccion: d.fraccion || '',
     administracion: d.administracion || '', codigo: d.codigo || '', comprado_por: d.comprado_por || '', foto_path: d.foto_path, fotoBlob: null, fotoUrl: null,
     den: denDe(d),
-    parts: d.participantes.filter(x => x.estado !== 'rechazado' || !x.es_yo).map(x => ({ id: x.id, nombre: x.nombre, email: x.email || '', num: numDe(x), es_custodio: x.es_custodio, es_yo: x.es_yo, estado: x.estado, amigo: x.amigo })),
+    parts: d.participantes.filter(x => x.estado !== 'rechazado' || !x.es_yo).map(x => ({ id: x.id, nombre: x.nombre, email: x.email || '', num: numDe(x), es_custodio: x.es_custodio, es_yo: x.es_yo, estado: x.estado, amigo: x.amigo, solo: !x.es_yo && numDe(x) === 0 })),
     mas: !!(d.serie || d.fraccion || d.administracion || d.codigo || d.foto_path),
   } : {
     id: null, anio: s.anio, numero: '', formato: 'fisico', jugado_cent: s.precio_decimo_cent, serie: '', fraccion: '', administracion: '', codigo: '', comprado_por: me.nombre, foto_path: null, fotoBlob: null, fotoUrl: null,
@@ -618,16 +624,16 @@ function pintarEditor(el) {
         <span class="avatar sm">${esc(inicial(x.nombre))}</span>
         <span class="grow">${x.es_yo ? `<span class="t">${esc(x.nombre)} <span class="muted">(tú)</span></span>` : (x.amigo_id || x.amigo) ? `<span class="t">${esc(x.nombre)}</span><span class="s" style="display:block;color:var(--oro-tx)">Amigo · le llega en la app</span>` : `<input class="campo" data-k="nombre" value="${esc(x.nombre)}" placeholder="Nombre" style="font-weight:600"><input class="campo small" data-k="email" type="email" value="${esc(x.email)}" placeholder="Su correo (opcional)" autocapitalize="off">`}
           ${x.estado === 'aceptado' && !x.es_yo ? '<span class="estado-p ok small">Confirmado · si cambias su parte tendrá que volver a confirmarla</span>' : ''}</span>
-        <span class="importe"><input data-k="importe" inputmode="decimal" value="${x.num ? (Math.floor(centE(x.num) + 1e-6) / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="muted">€</span></span>
+        ${x.solo ? '<span class="chip">No juega · lo guarda</span>' : `<span class="importe"><input data-k="importe" inputmode="decimal" value="${x.num ? (Math.floor(centE(x.num) + 1e-6) / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="muted">€</span></span>`}
         <button class="quitar" data-q="${i}" aria-label="Quitar">${I.x}</button>
       </div>`).join('')}
       <div class="fila"><span class="avatar sm" style="background:transparent;border:1.5px dashed var(--tx3);color:var(--tx2)">${I.mas.replace('<svg', '<svg width="16" height="16"')}</span><input class="campo grow" id="nuevo-p" placeholder="Añadir persona" autocomplete="off" enterkeyhint="done"></div>
       ${sugerencias.length ? `<div class="sugerencias">${sugerencias.map(c => `<button data-s="${esc(c.nombre)}" data-e="${esc(c.email || '')}" data-a="${esc(c.amigo_id || '')}" class="${c.amigo_id ? 'amigo' : ''}">${c.amigo_id ? `<span class="avatar xs" style="border:0;width:20px;height:20px">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(c.nombre))}</span>` : ''}${esc(c.nombre)}</button>`).join('')}</div>` : ''}
-      <div class="reparto ${suma > E.den ? 'mal' : ''}"><span>${suma > E.den ? `Os pasáis ${cent(centE(suma - E.den))}` : suma < E.den ? `Sin repartir: ${cent(centE(E.den - suma))}` : iguales && E.parts.length > 1 ? `Todo repartido · ${fraccionTxt(1, E.parts.length)} exacto cada uno` : 'Todo repartido'}</span>${E.parts.length > 1 && !iguales ? '<button class="lnk" id="iguales" style="padding:0;color:var(--tx)">A partes iguales</button>' : ''}</div>
+      <div class="reparto ${suma > E.den ? 'mal' : ''}"><span>${suma > E.den ? `Os pasáis ${cent(centE(suma - E.den))}` : suma < E.den ? `Sin repartir: ${cent(centE(E.den - suma))}` : iguales && jugadores().length > 1 ? `Todo repartido · ${fraccionTxt(1, jugadores().length)} exacto cada uno` : 'Todo repartido'}</span>${jugadores().length > 1 && !iguales ? '<button class="lnk" id="iguales" style="padding:0;color:var(--tx)">A partes iguales</button>' : ''}</div>
     </div>
 
     ${fisico ? `<div class="lbl">¿Quién lo guarda?<span class="muted">el responsable de no perderlo</span></div>
-    <div class="chips" id="custodio">${E.parts.map((x, i) => `<button data-c="${i}" class="${x.es_custodio ? 'on' : ''}">${esc(x.es_yo ? 'Yo' : x.nombre || 'Sin nombre')}</button>`).join('')}</div>
+    <div class="chips" id="custodio">${E.parts.map((x, i) => `<button data-c="${i}" class="${x.es_custodio ? 'on' : ''}">${esc(x.es_yo ? 'Yo' : x.nombre || 'Sin nombre')}</button>`).join('')}${E.comprado_por && !E.parts.some(x => x.nombre.trim().toLowerCase() === E.comprado_por.trim().toLowerCase()) && E.comprado_por !== yo().nombre ? `<button data-cn="${esc(E.comprado_por)}">${esc(E.comprado_por)}</button>` : ''}<button data-cn="">Otra persona</button></div>
     ${E.parts.some(x => x.es_custodio) && E.parts.length > 1 ? `<p class="aviso-txt">Quien lo guarda se compromete a ir con el resto de titulares a cobrarlo, identificándose todos como beneficiarios.</p>` : ''}` : ''}
 
     <div class="lbl">¿Quién lo compró?</div>
@@ -660,7 +666,7 @@ function pintarEditor(el) {
   };
   $$('#formato button', ed).forEach(b => b.onclick = () => {
     E.formato = b.dataset.f; vibra();
-    if (E.formato === 'electronico') E.parts.forEach(x => x.es_custodio = false);
+    if (E.formato === 'electronico') { E.parts = E.parts.filter(x => !x.solo); E.parts.forEach(x => x.es_custodio = false); }
     else if (!E.parts.some(x => x.es_custodio)) (E.parts.find(x => x.es_yo) || E.parts[0]).es_custodio = true;
     if (E.formato !== 'participacion') { const viejo = E.jugado_cent; E.jugado_cent = precio; if (viejo !== precio) repartir(); }
     pintarEditor(el);
@@ -677,12 +683,21 @@ function pintarEditor(el) {
   });
   $$('[data-q]', ed).forEach(b => b.onclick = () => { const x = E.parts.splice(+b.dataset.q, 1)[0]; if (x.es_custodio && E.parts[0] && E.formato !== 'electronico') E.parts[0].es_custodio = true; if (E.parts.length) repartirSiIguales(); pintarEditor(el); });
   const np = $('#nuevo-p', ed);
-  const anadir = (nombre, email = '', amigo_id = '') => { np.value = ''; nombre = nombre.trim(); if (!nombre) return; if (E.parts.some(x => x.nombre.trim().toLowerCase() === nombre.toLowerCase())) return toast(`${nombre} ya está en el décimo`); const eran = repartoIgual(); E.parts.push({ id: null, nombre, email, amigo_id: amigo_id || null, num: 0, es_custodio: false, es_yo: false, estado: 'pendiente' }); if (eran || E.parts.length === 1) repartir(); vibra(); pintarEditor(el); setTimeout(() => $('#nuevo-p', el).focus(), 30); };
+  const anadir = (nombre, email = '', amigo_id = '') => { np.value = ''; nombre = nombre.trim(); if (!nombre) return; if (E.parts.some(x => x.nombre.trim().toLowerCase() === nombre.toLowerCase())) return toast(`${nombre} ya está en el décimo`); const eran = repartoIgual(); E.parts.push({ id: null, nombre, email, amigo_id: amigo_id || null, num: 0, es_custodio: false, es_yo: false, estado: 'pendiente' }); if (eran || jugadores().length === 1) repartir(); vibra(); pintarEditor(el); setTimeout(() => $('#nuevo-p', el).focus(), 30); };
   np.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); anadir(np.value); } };
   np.onchange = () => anadir(np.value);
   $$('[data-s]', ed).forEach(b => b.onclick = () => anadir(b.dataset.s, b.dataset.e, b.dataset.a));
   $('#iguales', ed) && ($('#iguales', ed).onclick = () => { repartir(); vibra(); pintarEditor(el); });
-  $$('#custodio button', ed).forEach(b => b.onclick = () => { E.parts.forEach((x, i) => x.es_custodio = i === +b.dataset.c); vibra(); pintarEditor(el); });
+  $$('#custodio [data-c]', ed).forEach(b => b.onclick = () => { E.parts.forEach((x, i) => x.es_custodio = i === +b.dataset.c); vibra(); pintarEditor(el); });
+  // Lo guarda alguien que no juega: entra como «solo lo guarda» (0 €) y no cambia el reparto.
+  $$('#custodio [data-cn]', ed).forEach(b => b.onclick = () => {
+    const n = (b.dataset.cn || prompt('¿Quién guarda el décimo?') || '').trim();
+    if (!n) return;
+    if (E.parts.some(x => x.nombre.trim().toLowerCase() === n.toLowerCase())) return toast(`${n} ya está en el décimo`);
+    E.parts.forEach(x => x.es_custodio = false);
+    E.parts.push({ id: null, nombre: n, email: '', num: 0, solo: true, es_custodio: true, es_yo: false, estado: 'pendiente' });
+    vibra(); pintarEditor(el);
+  });
   $$('#comprador button', ed).forEach(b => b.onclick = () => {
     if (b.dataset.n === '__otro') { const n = prompt('¿Quién lo compró?', E.comprado_por && !compradores.includes(E.comprado_por) ? E.comprado_por : ''); if (n && n.trim()) E.comprado_por = n.trim(); }
     else E.comprado_por = E.comprado_por === b.dataset.n ? '' : b.dataset.n;
@@ -767,12 +782,14 @@ function casillas() {
 }
 
 // A partes iguales, en fracciones exactas: con tres, 1/3 cada uno (nada de 6,67 + 6,67 + 6,66).
+// Quien «solo lo guarda» no entra en el reparto.
+function jugadores() { return E.parts.filter(x => !x.solo); }
 function repartir() {
-  const n = E.parts.length; if (!n) return;
-  E.den = n; E.parts.forEach(x => x.num = 1);
+  const js = jugadores(); if (!js.length) return;
+  E.den = js.length; E.parts.forEach(x => x.num = x.solo ? 0 : 1);
 }
 function repartirSiIguales() { repartir(); }
-function repartoIgual() { if (!E.parts.length) return false; const v = E.parts.map(x => x.num || 0); return v.every(n => n === v[0]) && v[0] > 0 && v.reduce((a, b) => a + b, 0) === E.den; }
+function repartoIgual() { const js = jugadores(); if (!js.length) return false; const v = js.map(x => x.num || 0); return v.every(n => n === v[0]) && v[0] > 0 && v.reduce((a, b) => a + b, 0) === E.den; }
 // Al escribir euros a mano, el reparto pasa a céntimos.
 function aCentimos() { if (E.den === E.jugado_cent) return; E.parts.forEach(x => x.num = Math.floor(E.jugado_cent * x.num / E.den + 1e-6)); E.den = E.jugado_cent; }
 

@@ -112,7 +112,7 @@ async function avisarInvitados(decimo: string, user: string) {
   const push = invs.filter((i) => i.invitado_id).map((i) => ({
     user_id: i.invitado_id!, decimo_id: null,
     titulo: `${i.creador} te ha incluido en el ${pad(i.numero)}`,
-    cuerpo: `Navidad ${i.anio} · juegas ${eur(i.importe_cent)}. Confírmalo en la app.`,
+    cuerpo: `Navidad ${i.anio} · ${i.importe_cent > 0 ? `juegas ${eur(i.importe_cent)}` : "lo guardas tú"}. Confírmalo en la app.`,
     url: `./#i=${i.token}`,
   }));
   for (const i of invs) {
@@ -123,11 +123,11 @@ async function avisarInvitados(decimo: string, user: string) {
     const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:auto;padding:28px;color:#111015">
       <p style="margin:0 0 8px;color:#6E6C75">${escH(i.creador)} te ha incluido en un décimo de la Lotería de Navidad ${i.anio}</p>
       <p style="font-size:44px;font-weight:800;letter-spacing:.06em;margin:8px 0">${pad(i.numero)}</p>
-      <p style="font-size:18px;margin:0 0 16px">Juegas <b>${eur(i.importe_cent)}</b> (${String(pct).replace(".", ",")} % del décimo).</p>
+      <p style="font-size:18px;margin:0 0 16px">${i.importe_cent > 0 ? `Juegas <b>${eur(i.importe_cent)}</b> (${String(pct).replace(".", ",")} % del décimo).` : "Te ha apuntado como la persona que <b>guarda el décimo</b>."}</p>
       ${custodio}
       <p style="margin:24px 0"><a href="${url}" style="background:#F2A900;color:#111015;padding:14px 22px;border-radius:14px;text-decoration:none;font-weight:700">Confirmar mi parte</a></p>
       <p style="color:#A3A1AA;font-size:13px">Entra con tu cuenta de Google. Al confirmar queda constancia, con fecha y hora, y te avisaremos si toca.</p></div>`;
-    const texto = `${i.creador} te ha incluido en el décimo ${pad(i.numero)} de la Lotería de Navidad ${i.anio}: juegas ${eur(i.importe_cent)} (${String(pct).replace(".", ",")} %).\n\nConfírmalo aquí: ${url}`;
+    const texto = `${i.creador} te ha incluido en el décimo ${pad(i.numero)} de la Lotería de Navidad ${i.anio}: ${i.importe_cent > 0 ? `juegas ${eur(i.importe_cent)} (${String(pct).replace(".", ",")} %)` : "eres quien lo guarda"}.\n\nConfírmalo aquí: ${url}`;
     if (await correo(i.email, i.nombre, `Tu parte del décimo ${pad(i.numero)}`, html, texto)) correos++;
   }
   return { invitaciones: invs.length, correos, push: await enviar(push) };
