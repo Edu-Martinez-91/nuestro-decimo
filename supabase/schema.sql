@@ -144,6 +144,14 @@ language sql stable set search_path = '' as $$
                       public.nd_caducidad(make_date(p_anio, 12, 22)))
 $$;
 
+-- Temporada en curso: la de este año desde el 1 de junio; antes, la del año pasado.
+-- Lo compartido en ella se cuenta en presente («compartís») hasta que empieza la siguiente.
+create or replace function public.nd_temporada() returns int
+language sql stable set search_path = '' as $$
+  select case when public.nd_hoy() >= make_date(extract(year from public.nd_hoy())::int, 6, 1)
+              then extract(year from public.nd_hoy())::int else extract(year from public.nd_hoy())::int - 1 end
+$$;
+
 -- Importe en formato español: 1.234,5 → "1.234,50"; sin decimales si son ,00. Truncado, nunca hacia arriba.
 create or replace function public.nd_eur(p numeric) returns text
 language sql immutable set search_path = '' as $$
@@ -645,12 +653,16 @@ begin
     j as (
       select b.user_id, count(distinct a.decimo_id) n, max(a.anio) ultimo, min(a.anio) primero,
         count(distinct a.decimo_id) filter (where public.nd_compro(v_uid, a.decimo_id)) compre_yo,
-        count(distinct a.decimo_id) filter (where public.nd_compro(b.user_id, a.decimo_id)) compro_amiga
+        count(distinct a.decimo_id) filter (where public.nd_compro(b.user_id, a.decimo_id)) compro_amiga,
+        count(distinct a.decimo_id) filter (where a.anio = public.nd_temporada()) juntos_act,
+        count(distinct a.decimo_id) filter (where a.anio = public.nd_temporada() and public.nd_compro(v_uid, a.decimo_id)) compre_yo_act,
+        count(distinct a.decimo_id) filter (where a.anio = public.nd_temporada() and public.nd_compro(b.user_id, a.decimo_id)) compro_amiga_act
       from m a join m b on a.decimo_id = b.decimo_id and b.user_id <> a.user_id
       where a.user_id = v_uid group by b.user_id
     )
     select coalesce(jsonb_agg(jsonb_build_object('id', j.user_id, 'nombre', coalesce(pf.nombre, 'Sin nombre'), 'avatar', pf.avatar,
-      'juntos', j.n, 'ultimo', j.ultimo, 'primero', j.primero, 'compre_yo', j.compre_yo, 'compro_amiga', j.compro_amiga)
+      'juntos', j.n, 'ultimo', j.ultimo, 'primero', j.primero, 'compre_yo', j.compre_yo, 'compro_amiga', j.compro_amiga,
+      'juntos_act', j.juntos_act, 'compre_yo_act', j.compre_yo_act, 'compro_amiga_act', j.compro_amiga_act)
       order by j.ultimo desc, j.n desc, pf.nombre), '[]'::jsonb)
     from j left join public.nd_perfiles pf on pf.user_id = j.user_id);
 end $$;
@@ -701,6 +713,9 @@ begin
         'total', (select count(*) from cd),
         'compre_yo', (select count(*) from cd where public.nd_compro(v_uid, cd.id)),
         'compro_amiga', (select count(*) from cd where public.nd_compro(p_amigo, cd.id)),
+        'total_act', (select count(*) from cd where anio = public.nd_temporada()),
+        'compre_yo_act', (select count(*) from cd where anio = public.nd_temporada() and public.nd_compro(v_uid, cd.id)),
+        'compro_amiga_act', (select count(*) from cd where anio = public.nd_temporada() and public.nd_compro(p_amigo, cd.id)),
         'anio', (select count(*) from cd where anio = p_anio),
         'anios', (select count(distinct anio) from cd),
         'desde', (select min(anio) from cd),

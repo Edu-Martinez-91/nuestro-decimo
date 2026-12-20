@@ -293,14 +293,26 @@ function enlazarNav() {
 }
 
 /* ───────────── Amigos ───────────── */
-// «Le compraste 1 décimo, te compró 2 y compartisteis 5.»
-function relato(compreYo, comproEl, total) {
+// Una sola frase con quién compró lo compartido, para que no parezcan décimos distintos:
+// «Compartís un décimo comprado por Laura» (temporada en curso, en presente hasta que
+// empieza la siguiente el 1 de junio) · «Compartisteis 3 décimos: 1 comprado por ti y 2
+// por Laura» (temporadas pasadas). t = totales, a = temporada en curso: { n, yo, el }.
+function relato(t, a, nombre) {
   const n = k => `${k === 1 ? 'un' : k} ${k === 1 ? 'décimo' : 'décimos'}`;
-  const partes = [];
-  if (compreYo) partes.push(`Le compraste ${n(compreYo)}`);
-  if (comproEl) partes.push(`${partes.length ? 'te' : 'Te'} compró ${compreYo ? comproEl : n(comproEl)}`);
-  const comp = `${partes.length ? 'compartisteis' : 'Compartisteis'} ${total}`;
-  return partes.length ? `${partes.join(', ')} y ${comp}` : `${comp} ${total === 1 ? 'décimo' : 'décimos'}`;
+  const nom = esc(nombre);
+  const frase = (o, pres) => {
+    let x = `${pres ? 'Compartís' : 'Compartisteis'} ${n(o.n)}`;
+    const pl = o.n > 1 ? 's' : '';
+    if (o.yo === o.n) x += ` comprado${pl} por ti`;
+    else if (o.el === o.n) x += ` comprado${pl} por ${nom}`;
+    else if (o.yo && o.el) x += `: ${o.yo} comprado${o.yo > 1 ? 's' : ''} por ti y ${o.el} por ${nom}`;
+    else if (o.yo) x += `: ${o.yo} comprado${o.yo > 1 ? 's' : ''} por ti`;
+    else if (o.el) x += `: ${o.el} comprado${o.el > 1 ? 's' : ''} por ${nom}`;
+    return x;
+  };
+  if (!a.n) return frase(t, false);
+  const antes = t.n - a.n;
+  return frase(a, true) + (antes ? ` · ${antes} más en años anteriores` : '');
 }
 async function vistaAmigos() {
   const s = sorteo(S.anio);
@@ -314,7 +326,7 @@ async function vistaAmigos() {
   } else {
     h += `<div class="lista">${S.amigos.map(a => `<button class="card decimo" data-amigo="${a.id}">
       <span class="avatar" style="width:46px;height:46px;font-size:17px">${a.avatar ? `<img src="${esc(a.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(a.nombre))}</span>
-      <span class="info"><span class="t" style="font-weight:700;font-size:17px;display:block">${esc(a.nombre)}</span><span class="det">${relato(a.compre_yo || 0, a.compro_amiga || 0, a.juntos)}</span></span>
+      <span class="info"><span class="t" style="font-weight:700;font-size:17px;display:block">${esc(a.nombre)}</span><span class="det">${relato({ n: a.juntos, yo: a.compre_yo || 0, el: a.compro_amiga || 0 }, { n: a.juntos_act || 0, yo: a.compre_yo_act || 0, el: a.compro_amiga_act || 0 }, a.nombre.split(' ')[0])}</span></span>
       <span class="der" style="color:var(--tx3);width:18px">${I.chev.replace('<svg', '<svg style="transform:rotate(-90deg)"')}</span></button>`).join('')}</div>`;
   }
   h += nav(s && s.abierto);
@@ -341,7 +353,7 @@ async function amigo(id) {
   const el = hoja(`<div class="hoja-top"><span></span><button class="icobtn" data-cerrar>${I.x}</button></div>
     <div class="pareja">${av(me, me.nombre)}<span class="at">${logo(false, 34)}</span>${av(a, a.nombre)}</div>
     <h2 style="text-align:center;margin-bottom:2px">Tú y ${esc(nom)}</h2>
-    <p class="muted" style="text-align:center;margin:0 0 18px">${relato(j.compre_yo || 0, j.compro_amiga || 0, j.total)}${j.anios > 1 ? ` en ${j.anios} años` : ''} · desde ${j.desde}</p>
+    <p class="muted" style="text-align:center;margin:0 0 18px">${relato({ n: j.total, yo: j.compre_yo || 0, el: j.compro_amiga || 0 }, { n: j.total_act || 0, yo: j.compre_yo_act || 0, el: j.compro_amiga_act || 0 }, nom)}${j.total_act ? (j.total > j.total_act ? ` · desde ${j.desde}` : '') : ` · ${j.anios > 1 ? `${j.anios} años, desde ${j.desde}` : `Navidad ${j.desde}`}`}</p>
     ${curioso ? `<div class="banda oro" style="justify-content:center"><b>${curioso}</b></div>` : ''}
     <div class="card cara">
       <div class="vs cab"><span>Tú</span><span></span><span>${esc(nom)}</span></div>

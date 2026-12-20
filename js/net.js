@@ -61,6 +61,7 @@ const MockNet = (() => {
   const now = () => new Date().toISOString();
   const id = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
   const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const temporada = () => { const h = hoy(), y = +h.slice(0, 4); return h >= `${y}-06-01` ? y : y - 1; };
   const caducidad = a => { const d = new Date(Date.UTC(a + 1, 2, 22)); if (d.getUTCDay() === 0) d.setUTCDate(23); return d.toISOString().slice(0, 10); };
   const abierto = (a, db) => { const s = db.sorteos[a]; return hoy() >= `${a}-06-01` && hoy() <= (s ? s.fecha_caducidad : caducidad(a)); };
   const fresh = () => ({ sorteos: {}, premios: {}, perfiles: {}, decimos: [], parts: [], push: [], coments: [], cid: 1 });
@@ -163,7 +164,7 @@ const MockNet = (() => {
     nd_comentario_borrar({ p_id }) { const u = need(), d = load(); const n = d.coments.length; d.coments = d.coments.filter(c => !(c.id === p_id && c.user_id === u)); if (n === d.coments.length) throw new Error('sin_acceso'); save(d); },
     nd_amigos() {
       const u = need(), d = load(), m = miembros(d), mios = m.filter(z => z.user_id === u).map(z => z.decimo_id), r = {};
-      m.filter(z => z.user_id !== u && mios.includes(z.decimo_id)).forEach(z => { const a = r[z.user_id] || (r[z.user_id] = { id: z.user_id, nombre: (d.perfiles[z.user_id] || {}).nombre || 'Sin nombre', avatar: null, juntos: 0, ultimo: 0, primero: 9999 }); a.juntos++; a.ultimo = Math.max(a.ultimo, z.anio); a.primero = Math.min(a.primero, z.anio); const x = d.decimos.find(y => y.id === z.decimo_id); a.compre_yo = (a.compre_yo || 0) + (compro(d, u, x) ? 1 : 0); a.compro_amiga = (a.compro_amiga || 0) + (compro(d, z.user_id, x) ? 1 : 0); });
+      m.filter(z => z.user_id !== u && mios.includes(z.decimo_id)).forEach(z => { const a = r[z.user_id] || (r[z.user_id] = { id: z.user_id, nombre: (d.perfiles[z.user_id] || {}).nombre || 'Sin nombre', avatar: null, juntos: 0, ultimo: 0, primero: 9999 }); a.juntos++; a.ultimo = Math.max(a.ultimo, z.anio); a.primero = Math.min(a.primero, z.anio); const x = d.decimos.find(y => y.id === z.decimo_id); a.compre_yo = (a.compre_yo || 0) + (compro(d, u, x) ? 1 : 0); a.compro_amiga = (a.compro_amiga || 0) + (compro(d, z.user_id, x) ? 1 : 0); if (z.anio === temporada()) { a.juntos_act = (a.juntos_act || 0) + 1; a.compre_yo_act = (a.compre_yo_act || 0) + (compro(d, u, x) ? 1 : 0); a.compro_amiga_act = (a.compro_amiga_act || 0) + (compro(d, z.user_id, x) ? 1 : 0); } });
       return Object.values(r).sort((a, b) => b.ultimo - a.ultimo || b.juntos - a.juntos);
     },
     nd_amigo({ p_amigo, p_anio }) {
@@ -176,7 +177,7 @@ const MockNet = (() => {
       return {
         amigo: { id: p_amigo, nombre: (d.perfiles[p_amigo] || {}).nombre || 'Sin nombre', avatar: null }, anio: p_anio,
         yo: cifras(d, u, p_anio), amiga: cifras(d, p_amigo, p_anio),
-        juntos: { total: cd.length, compre_yo: cd.filter(x => compro(d, u, x)).length, compro_amiga: cd.filter(x => compro(d, p_amigo, x)).length, anio: cd.filter(x => x.anio === p_anio).length, anios: new Set(cd.map(x => x.anio)).size, desde: Math.min(...cd.map(x => x.anio)), premiados: cd.filter(x => x.importe_billete).length, premio: cd.filter(x => x.importe_billete).reduce((t, x) => t + x.importe_billete / 10 * x.jugado_cent / 2000, 0), terminacion: moda(cd.map(x => x.numero % 10)), repetido: rep, guarda_yo: guarda(u), guarda_amiga: guarda(p_amigo), ultimos: cd.sort((a, b) => b.anio - a.anio).slice(0, 12).map(x => ({ id: x.id, anio: x.anio, numero: x.numero, premio_billete: x.importe_billete })) },
+        juntos: { total: cd.length, compre_yo: cd.filter(x => compro(d, u, x)).length, compro_amiga: cd.filter(x => compro(d, p_amigo, x)).length, total_act: cd.filter(x => x.anio === temporada()).length, compre_yo_act: cd.filter(x => x.anio === temporada() && compro(d, u, x)).length, compro_amiga_act: cd.filter(x => x.anio === temporada() && compro(d, p_amigo, x)).length, anio: cd.filter(x => x.anio === p_anio).length, anios: new Set(cd.map(x => x.anio)).size, desde: Math.min(...cd.map(x => x.anio)), premiados: cd.filter(x => x.importe_billete).length, premio: cd.filter(x => x.importe_billete).reduce((t, x) => t + x.importe_billete / 10 * x.jugado_cent / 2000, 0), terminacion: moda(cd.map(x => x.numero % 10)), repetido: rep, guarda_yo: guarda(u), guarda_amiga: guarda(p_amigo), ultimos: cd.sort((a, b) => b.anio - a.anio).slice(0, 12).map(x => ({ id: x.id, anio: x.anio, numero: x.numero, premio_billete: x.importe_billete })) },
       };
     },
   };
