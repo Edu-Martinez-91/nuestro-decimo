@@ -53,6 +53,7 @@ Every December it is the same story: a *décimo* split with your sister, another
 | 🔔 **Instant alerts** | Phone notifications as soon as one of your tickets wins, even with the app closed. |
 | 💶 **What you take home, net** | Adds up your share of every winning ticket and deducts the 20 % tax on anything above €40,000 per *décimo*. |
 | ⏳ **Claim deadline** | A countdown to the last day to claim, with reminders 30, 7 and 1 day before. |
+| 👪 **Other people's tickets** | You can add and keep an eye on tickets you do not play yourself, such as your parents': you get the alert if they win and see what they take home, separately from your own. |
 | 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. From then on no link is needed to add them to another ticket: the invitation reaches them in the app and by email, and they just confirm it. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
 | 💬 **Comments** | Every ticket has its own thread for anything worth noting, such as where it is kept or who paid for it. |
 | 🌗 **Light, dark or system** | Chosen in Settings. |

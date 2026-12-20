@@ -76,7 +76,7 @@ const fr = (d, x) => jug(d, x) / precioDe(d);                            // frac
 const fraccionTxt = (n, m) => { const g = (a, b) => b ? g(b, a % b) : a; const k = g(n, m) || 1; return `${n / k}/${m / k}`; };
 const parteTxt = (d, x) => {
   const den = denDe(d);
-  if (den !== d.jugado_cent && den <= 24 && numDe(x) < den) return fraccionTxt(numDe(x), den) + (d.jugado_cent === precioDe(d) ? ' del décimo' : ' de la participación');
+  if (den !== d.jugado_cent && den <= 24 && numDe(x) > 0 && numDe(x) < den) return fraccionTxt(numDe(x), den) + (d.jugado_cent === precioDe(d) ? ' del décimo' : ' de la participación');
   return pctTxt(fr(d, x)) + ' del décimo';
 };
 const pctTxt = f => (Math.round(f * 1000) / 10).toLocaleString('es-ES') + ' %';
@@ -222,11 +222,19 @@ function mayores(s) {
 
 // Lo que te llevas: suma de tu parte de cada décimo premiado, con el gravamen descontado.
 function botin(s, lista) {
-  const prem = lista.filter(d => d.premio_billete).map(d => ({ d, p: premioDe(d) })).filter(x => x.p.mio);
+  const todos = lista.filter(d => d.premio_billete).map(d => ({ d, p: premioDe(d) }));
+  const prem = todos.filter(x => x.p.mio);
+  // Décimos que apuntas para otros (p. ej. tus padres): su premio no es tuyo, pero se ve aparte.
+  const otros = todos.filter(x => !x.p.mio && x.d.mio);
+  const ajenos = otros.length ? `<div class="fila"><span>Para otros · ${otros.length} ${otros.length === 1 ? 'décimo' : 'décimos'} que gestionas</span><b class="num">${fmtEur(otros.reduce((t, x) => t + x.p.total.neto, 0))}</b></div>` : '';
+  if (!prem.length && otros.length) {
+    const quedanO = dias(S.data.hoy, s.fecha_caducidad);
+    return `<div class="card botin"><div class="lbl">Premios de los décimos que gestionas</div><div class="total num">${fmtEur(otros.reduce((t, x) => t + x.p.total.neto, 0))}</div><div class="fila"><span>Netos, para sus titulares · ${otros.length} ${otros.length === 1 ? 'décimo' : 'décimos'}</span></div>${otros.some(x => !x.d.cobrado_at) && quedanO >= 0 ? `<div class="plazo"><span>Quedan <b>${quedanO}</b> ${quedanO === 1 ? 'día' : 'días'} para cobrar</span></div>` : ''}</div>`;
+  }
   if (!prem.length) return '';
   const bruto = prem.reduce((t, x) => t + x.p.mio.bruto, 0);
   const imp = prem.reduce((t, x) => t + x.p.mio.impuesto, 0);
-  const pendientes = prem.filter(x => !x.d.cobrado_at);
+  const pendientes = prem.concat(otros).filter(x => !x.d.cobrado_at);
   const quedan = dias(S.data.hoy, s.fecha_caducidad);
   const total = dias(s.fecha_sorteo, s.fecha_caducidad);
   let plazo = '';
@@ -237,6 +245,7 @@ function botin(s, lista) {
     <div class="lbl">Te llevas${prem.length > 1 ? ` · ${prem.length} décimos premiados` : ''}</div>
     <div class="total num">${fmtEur(bruto - imp)}</div>
     ${imp > 0 ? `<div class="fila"><span>Premio</span><b class="num">${fmtEur(bruto)}</b></div><div class="fila"><span>Gravamen del 20 %</span><b class="num">−${fmtEur(imp)}</b></div><div class="nota">Hacienda retiene el 20 % de lo que pase de 40.000 € por décimo, en proporción a tu parte.</div>` : `<div class="fila"><span>Libre de impuestos: no pasa de 40.000 € por décimo</span></div>`}
+    ${ajenos}
     ${plazo}
   </div>`;
 }
@@ -395,11 +404,20 @@ async function detalle(id, scroll) {
     ${pr ? `<div class="premio-hero"><span class="k">${esc(pr.titulo)}</span><span class="v num">${fmtEur(pr.alDecimo)}</span><span class="k" style="text-transform:none;letter-spacing:0;font-weight:600">al décimo</span></div>`
       : s.estado >= 2 ? `<div class="sinpremio">Sin premio</div>` : ''}
   </div>`;
-  if (p) {
+  if (p && numDe(p) > 0) {
     const mio = pr && pr.mio;
     h += `<div class="tuparte">
       <div class="card"><div class="k">Juegas</div><div class="v num">${cent(jug(d, p))}</div><div class="small muted">${parteTxt(d, p)}</div></div>
       <div class="card"><div class="k">${mio ? 'Te llevas' : 'Si toca el Gordo'}</div><div class="v num ${mio ? 'oro' : ''}">${fmtEur((mio || Premios.parte(Premios.POR_BILLETE.gordo, fr(d, p))).neto)}</div><div class="small muted">${mio ? (mio.impuesto > 0 ? `neto · ${fmtEur(mio.bruto)} − ${fmtEur(mio.impuesto)} de gravamen` : 'neto, sin gravamen') : 'neto, tras el gravamen'}</div></div>
+    </div>`;
+  }
+  else if (d.mio || p) {
+    // No juegas (lo apuntas o lo guardas para otros): se ve lo de sus titulares en conjunto.
+    const tot = Premios.parte(pr ? d.premio_billete : Premios.POR_BILLETE.gordo, d.jugado_cent / s.precio_decimo_cent);
+    const tits = vivos.filter(x => numDe(x) > 0);
+    h += `<div class="tuparte">
+      <div class="card"><div class="k">Lo gestionas</div><div class="v num" style="font-size:18px;margin-top:6px">${tits.length} ${tits.length === 1 ? 'titular' : 'titulares'}</div><div class="small muted">tú no juegas${p && p.es_custodio ? ' · lo guardas' : ''}</div></div>
+      <div class="card"><div class="k">${pr ? 'Se llevan' : 'Si toca el Gordo'}</div><div class="v num ${pr ? 'oro' : ''}">${fmtEur(tot.neto)}</div><div class="small muted">netos, entre sus titulares</div></div>
     </div>`;
   }
   if (pr) {
@@ -489,7 +507,7 @@ function enlace(token) { return location.origin + location.pathname + '#i=' + to
 function mensaje(d, x) {
   const s = sorteo(d.anio);
   const c = d.participantes.find(y => y.es_custodio);
-  return `Hola ${x.nombre.split(' ')[0]}, te he apuntado en el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).${c ? ` Lo guarda ${c.es_yo ? 'yo' : c.nombre}.` : ''}\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
+  return `Hola ${x.nombre.split(' ')[0]}, te he apuntado en el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).${c ? (c.es_yo ? ' Lo guardo yo.' : c.id === x.id ? ' Lo guardas tú.' : ` Lo guarda ${c.nombre}.`) : ''}\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
 }
 function invitar(id) {
   const d = S.data.decimos.find(x => x.id === id);

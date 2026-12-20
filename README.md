@@ -51,6 +51,7 @@ Cada diciembre pasa lo mismo: un décimo a medias con tu hermana, otro a cuartos
 | 🔔 **Avisos al momento** | Notificaciones en el móvil en cuanto uno de tus décimos tiene premio, también con la app cerrada. |
 | 💶 **Lo que te llevas, neto** | Suma tu parte de cada décimo premiado y descuenta el gravamen del 20 % sobre lo que pase de 40.000 € por décimo. |
 | ⏳ **Plazo de cobro** | Cuenta atrás hasta el último día para cobrar, con recordatorios a 30, 7 y 1 día. |
+| 👪 **Décimos de otros** | Puedes apuntar y vigilar décimos que no juegas tú, como los de tus padres: te avisa si tocan y ves lo que se llevan ellos, aparte de lo tuyo. |
 | 👯 **Amigos** | Si compartes un décimo con alguien y lo confirma, sois amigos. A partir de ahí, para incluirle en otro décimo no hace falta enlace: le llega en la app y por correo, y solo tiene que confirmarlo. Cada pareja tiene su panel: décimos de cada uno, terminación favorita, premios juntos, quién guarda más los décimos… |
 | 💬 **Comentarios** | Cada décimo tiene su hilo para apuntar lo que haga falta, como dónde está guardado o quién lo pagó. |
 | 🌗 **Claro, oscuro o el del sistema** | Se elige en Ajustes. |

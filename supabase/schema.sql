@@ -509,12 +509,19 @@ begin
     join public.nd_sorteos s on s.anio = d.anio
     join public.nd_participantes p on p.decimo_id = d.id and p.user_id is not null and p.estado = 'aceptado'
     where d.anio = p_anio
+    union all
+    -- Quien apunta un décimo para otros (p. ej. sus padres) también recibe el aviso.
+    select d.creado_por, d.id, d.numero, pr.importe_billete, 0, 0
+    from public.nd_decimos d
+    join public.nd_premios pr on pr.anio = d.anio and pr.numero = d.numero
+    where d.anio = p_anio and not exists (
+      select 1 from public.nd_participantes x where x.decimo_id = d.id and x.user_id = d.creado_por and x.estado = 'aceptado')
   ), nuevos as (
     insert into public.nd_avisos (user_id, decimo_id, clave, titulo, cuerpo)
     select user_id, decimo_id, 'premio:' || importe_billete,
       'Tu décimo ' || lpad(numero::text, 5, '0') || ' tiene premio',
       public.nd_eur(importe_billete / 10.0) || ' € al décimo'
-        || case when reparto_num > 0 then ' · tu parte: ' || public.nd_eur(importe_billete / 10.0 * fraccion) || ' € brutos' else '' end
+        || case when reparto_num > 0 then ' · tu parte: ' || public.nd_eur(importe_billete / 10.0 * fraccion) || ' € brutos' else ' · para sus titulares' end
     from premiados
     on conflict (user_id, decimo_id, clave) do nothing
     returning user_id, decimo_id, titulo, cuerpo
@@ -557,6 +564,12 @@ begin
     join public.nd_sorteos s on s.anio = d.anio
     join public.nd_premios pr on pr.anio = d.anio and pr.numero = d.numero
     join public.nd_participantes p on p.decimo_id = d.id and p.user_id is not null and p.estado = 'aceptado'
+    where d.cobrado_at is null and public.nd_hoy() between s.fecha_sorteo and s.fecha_caducidad
+    union
+    select d.creado_por, d.id, d.numero, s.fecha_caducidad, (s.fecha_caducidad - public.nd_hoy())
+    from public.nd_decimos d
+    join public.nd_sorteos s on s.anio = d.anio
+    join public.nd_premios pr on pr.anio = d.anio and pr.numero = d.numero
     where d.cobrado_at is null and public.nd_hoy() between s.fecha_sorteo and s.fecha_caducidad
   ), tramo as (
     select *, case when dias <= 1 then 1 when dias <= 7 then 7 when dias <= 30 then 30 end t from pend
