@@ -4,6 +4,7 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
 ## 20/12/2026 — Reparto exacto
 
+- **Foto con marco.** La foto del décimo se hace con la cámara dentro de la app, con un marco de la forma del décimo para que salga entero, y se guarda solo lo que queda dentro. También se puede elegir de la galería. La vista previa muestra la foto completa, sin recortar.
 - **Compartir la app** desde Ajustes, con el menú de compartir del móvil (o copiando el enlace en el ordenador).
 - **Décimos que gestionas para otros** (p. ej. los de tus padres): quien los apunta recibe también el aviso de premio y los recordatorios del plazo. Su premio se muestra aparte de «Te llevas», y el detalle indica lo que se llevan sus titulares.
 - **Mensaje de invitación corregido:** «Lo guardo yo», «Lo guardas tú» o «Lo guarda …», según quién guarde el décimo.

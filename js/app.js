@@ -640,7 +640,7 @@ function pintarEditor(el) {
       <div class="field"><label>${E.formato === 'electronico' ? 'Localizador' : E.formato === 'participacion' ? 'Nº de participación' : 'Código del décimo'}</label><input class="campo num" data-c="codigo" value="${esc(E.codigo)}" placeholder="—"></div>
     </div>
     <div class="lbl">Foto del décimo<span class="muted">se borra al acabar el plazo de cobro</span></div>
-    <label class="foto" id="fotobox">${E.fotoUrl || E.foto_path ? `<img id="fotoimg" alt="">` : `<span style="display:flex;align-items:center;gap:8px">${I.foto.replace('<svg', '<svg width="22" height="22"')} Añadir foto</span>`}<input type="file" accept="image/*" id="fotoin" hidden></label>
+    <button class="foto" id="fotobox" type="button">${E.fotoUrl || E.foto_path ? `<img id="fotoimg" alt="">` : `<span style="display:flex;align-items:center;gap:8px">${I.foto.replace('<svg', '<svg width="22" height="22"')} Hacer foto del décimo</span>`}</button><input type="file" accept="image/*" id="fotoin" hidden>
     ${E.fotoUrl || E.foto_path ? '<button class="btn peligro" id="quitafoto">Quitar foto</button>' : ''}` : ''}
     <div style="height:40px"></div>`;
   el.scrollTop = scroll;
@@ -693,6 +693,11 @@ function pintarEditor(el) {
   const fi = $('#fotoin', ed);
   if (fi) {
     fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { E.fotoBlob = await reducir(f); E.fotoUrl = URL.createObjectURL(E.fotoBlob); pintarEditor(el); } catch (e) { toast('No se ha podido leer la foto'); } };
+    // La cámara propia enseña un marco con la forma del décimo y guarda solo lo de dentro.
+    $('#fotobox', ed).onclick = () => {
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return fi.click();
+      camara(() => fi.click()).then(b => { if (!b) return; E.fotoBlob = b; E.fotoUrl = URL.createObjectURL(b); pintarEditor(el); });
+    };
     const img = $('#fotoimg', ed);
     if (img) { if (E.fotoUrl) img.src = E.fotoUrl; else Net.urlFoto(E.foto_path).then(u => { if (u) img.src = u; }); }
   }
@@ -719,6 +724,40 @@ function selTodo(inp) {
   inp.addEventListener('focus', () => { recien = true; setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { inp.select(); } }, 0); });
   inp.addEventListener('mouseup', e => { if (recien) { e.preventDefault(); recien = false; } });
   inp.addEventListener('touchend', () => { if (recien) setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) {} recien = false; }, 0); });
+}
+
+// Cámara dentro de la app con un marco del tamaño de un décimo (≈ 15,7 × 7,9 cm, 2:1). Al disparar
+// se recorta exactamente lo que queda dentro del marco. «Galería» abre el selector de fotos.
+function camara(galeria) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div'); ov.className = 'camara';
+    ov.innerHTML = `<video playsinline muted autoplay></video>
+      <div class="marco"><i></i><i></i><i></i><i></i></div>
+      <div class="cam-top"><button class="icobtn" data-x aria-label="Cerrar">${I.x}</button></div>
+      <p class="cam-txt">Encaja el décimo dentro del marco</p>
+      <div class="cam-bar"><button class="cam-lnk" data-gal>Galería</button><button class="disparo" data-shot aria-label="Hacer la foto"></button><span class="cam-lnk"></span></div>`;
+    document.body.append(ov);
+    let stream = null;
+    const fin = r => { if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); resolve(r); };
+    $('[data-x]', ov).onclick = () => fin(null);
+    $('[data-gal]', ov).onclick = () => { fin(null); galeria(); };   // mismo toque: iOS deja abrir el selector
+    const v = $('video', ov);
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false })
+      .then(st => { stream = st; v.srcObject = st; return v.play(); })
+      .catch(() => { $('.cam-txt', ov).textContent = 'Sin acceso a la cámara. Puedes elegir una foto de la galería.'; $('[data-shot]', ov).disabled = true; });
+    $('[data-shot]', ov).onclick = () => {
+      const vw = v.videoWidth, vh = v.videoHeight; if (!vw) return;
+      const caja = v.getBoundingClientRect(), m = $('.marco', ov).getBoundingClientRect();
+      const k = Math.max(caja.width / vw, caja.height / vh);                       // el vídeo se ve con object-fit: cover
+      const ox = (caja.width - vw * k) / 2, oy = (caja.height - vh * k) / 2;
+      const sx = (m.left - caja.left - ox) / k, sy = (m.top - caja.top - oy) / k, sw = m.width / k, sh = m.height / k;
+      const red = Math.min(1, 2000 / sw);
+      const c = document.createElement('canvas'); c.width = Math.round(sw * red); c.height = Math.round(sh * red);
+      c.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      vibra(); ov.classList.add('flash');
+      c.toBlob(b => setTimeout(() => fin(b), 120), 'image/jpeg', 0.88);
+    };
+  });
 }
 
 // Las 5 casillas del número: lo escrito, y ceros tenues en las que faltan. La casilla

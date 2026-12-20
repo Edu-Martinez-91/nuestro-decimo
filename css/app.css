@@ -189,8 +189,8 @@ textarea.campo { resize: none; min-height: 60px; }
 .mas { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 14px 4px; color: var(--tx2); font-weight: 600; font-size: 14px; }
 .mas svg { width: 18px; height: 18px; transition: transform .25s var(--ease); }
 .mas.abierto svg { transform: rotate(180deg); }
-.foto { position: relative; border-radius: var(--r2); overflow: hidden; background: var(--raised); aspect-ratio: 16/9; display: grid; place-items: center; color: var(--tx2); font-weight: 600; font-size: 14px; width: 100%; }
-.foto img { width: 100%; height: 100%; object-fit: cover; }
+.foto { position: relative; border-radius: var(--r2); overflow: hidden; background: var(--raised); aspect-ratio: 2/1; display: grid; place-items: center; color: var(--tx2); font-weight: 600; font-size: 14px; width: 100%; }
+.foto img { width: 100%; height: 100%; object-fit: contain; }
 .toggle { position: relative; width: 51px; height: 31px; flex: none; }
 .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
 .toggle span { position: absolute; inset: 0; border-radius: 16px; background: var(--raised); transition: background .25s; }
@@ -291,3 +291,23 @@ textarea#coment { min-height: 24px; max-height: 160px; resize: none; }
 .banda .explica { display: block; font-size: 13px; color: var(--tx2); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); line-height: 1.45; }
 .banda.oro .explica { border-top-color: rgba(17,16,21,.08); }
 .banda:has(.explica) { align-items: flex-start; }
+
+/* Cámara con marco del décimo */
+.camara { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; }
+.camara video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camara .marco { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(90vw, 560px); aspect-ratio: 2 / 1; border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); outline: 1px solid rgba(255,255,255,.35); }
+.camara .marco i { position: absolute; width: 26px; height: 26px; border: 4px solid var(--oro); }
+.camara .marco i:nth-child(1) { left: -4px; top: -4px; border-right: 0; border-bottom: 0; border-radius: 10px 0 0 0; }
+.camara .marco i:nth-child(2) { right: -4px; top: -4px; border-left: 0; border-bottom: 0; border-radius: 0 10px 0 0; }
+.camara .marco i:nth-child(3) { left: -4px; bottom: -4px; border-right: 0; border-top: 0; border-radius: 0 0 0 10px; }
+.camara .marco i:nth-child(4) { right: -4px; bottom: -4px; border-left: 0; border-top: 0; border-radius: 0 0 10px 0; }
+.camara .cam-top { position: absolute; top: calc(var(--safe-t) + 12px); right: 16px; }
+.camara .cam-top .icobtn { background: rgba(255,255,255,.18); color: #fff; }
+.camara .cam-txt { position: absolute; left: 24px; right: 24px; top: calc(46% + min(45vw, 280px) / 2 + 22px); text-align: center; font-weight: 600; margin: 0; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.camara .cam-bar { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 28px); display: flex; align-items: center; justify-content: space-around; }
+.camara .cam-lnk { width: 80px; color: #fff; font-weight: 600; text-align: center; }
+.camara .disparo { width: 74px; height: 74px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,.35); transition: transform .12s; }
+.camara .disparo:active { transform: scale(.92); }
+.camara .disparo:disabled { opacity: .3; }
+.camara.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash .25s ease-out forwards; }
+@keyframes flash { from { opacity: .9; } to { opacity: 0; } }
