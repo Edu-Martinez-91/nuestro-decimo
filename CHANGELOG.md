@@ -12,7 +12,8 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 - **Avisos en el móvil** cuando un décimo tiene premio, y recordatorios antes de que caduque el plazo de cobro.
 - **Lo que te llevas:** suma de tu parte de cada décimo premiado, con el gravamen del 20 % ya descontado.
 - **Cuenta atrás del plazo de cobro** (3 meses desde el día siguiente al sorteo) y marca de «cobrado».
-- **Amigos:** quienes comparten un décimo pasan a ser amigos, con un panel de estadísticas de los dos.
+- **Amigos:** quienes comparten un décimo pasan a ser amigos, con un panel de estadísticas de los dos. A un amigo se le invita sin enlace: la invitación le llega en la app y por correo, y solo tiene que confirmarla.
+- **Impuestos por titular:** los 40.000 € exentos son por décimo y se reparten según la parte de cada uno. La app lo recuerda en los décimos premiados compartidos.
 - **Comentarios** en cada décimo, abiertos a todos los que juegan.
 - **Temporadas por año:** se pueden apuntar décimos desde el 1 de junio hasta el último día de cobro.
 - **Modo claro, oscuro o el del sistema.** Se puede instalar en la pantalla de inicio, con su propio icono.

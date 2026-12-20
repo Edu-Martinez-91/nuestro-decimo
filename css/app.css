@@ -278,3 +278,5 @@ textarea#coment { min-height: 24px; max-height: 160px; resize: none; }
 
 .botin .fila b { white-space: nowrap; padding-left: 12px; }
 .botin .nota { font-size: 12px; color: var(--tx3); margin-top: 4px; line-height: 1.4; }
+
+.sugerencias button.amigo { display: inline-flex; align-items: center; gap: 6px; padding-left: 5px; background: var(--oro-bg); }

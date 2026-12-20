@@ -39,6 +39,12 @@ const RealNet = (() => {
       return data && data.signedUrl;
     },
     async borrarFoto(path) { await sb.storage.from(BUCKET).remove([path]); },
+    // Avisa (push y correo) a quien se acaba de incluir en un décimo.
+    async avisarInvitados(decimoId) {
+      const { data, error } = await sb.functions.invoke('nd-resultados', { body: { accion: 'invitar', decimo_id: decimoId } });
+      if (error) throw new Error(error.message);
+      return data;
+    },
     async pushPrueba() {
       const { data, error } = await sb.functions.invoke('nd-resultados', { body: { accion: 'prueba' } });
       if (error) throw new Error(error.message);
@@ -70,7 +76,7 @@ const MockNet = (() => {
     participantes: d.parts.filter(p => p.decimo_id === dec.id).sort((a, b) => a.orden - b.orden).map(p => ({
       id: p.id, nombre: p.nombre, email: dec.creado_por === u || p.user_id === u ? p.email : null,
       importe_cent: p.importe_cent, es_custodio: p.es_custodio, estado: p.estado, aceptado_at: p.aceptado_at, compromiso_at: p.compromiso_at,
-      es_yo: !!u && p.user_id === u, con_cuenta: !!p.user_id, avatar: null, token: dec.creado_por === u ? p.token : null,
+      es_yo: !!u && p.user_id === u, con_cuenta: !!p.user_id, amigo: !!p.invitado_id, avatar: null, token: dec.creado_por === u ? p.token : null,
     })),
     comentarios: !u ? [] : d.coments.filter(c => c.decimo_id === dec.id).map(c => ({ id: c.id, texto: c.texto, creado_at: c.creado_at, es_mio: c.user_id === u, autor: (d.perfiles[c.user_id] || {}).nombre || 'Alguien', avatar: null })),
   });
@@ -94,7 +100,8 @@ const MockNet = (() => {
         me: { id: u, ...d.perfiles[u] }, hoy: hoy(), ahora: now(),
         sorteos: Object.values(d.sorteos).filter(s => abierto(s.anio, d) || mios.some(x => x.anio === s.anio)).map(s => ({ ...s, abierto: abierto(s.anio, d) })).sort((x, y) => y.anio - x.anio),
         decimos: mios.map(x => json(d, x, u)),
-        invitaciones: d.parts.filter(p => !p.user_id && p.estado === 'pendiente' && (p.email || '') === email).filter(p => { const x = d.decimos.find(y => y.id === p.decimo_id); return x && x.creado_por !== u && !miembro(d, x, u); }).map(p => ({ token: p.token, decimo: json(d, d.decimos.find(y => y.id === p.decimo_id), null) })),
+        amigos: [...new Set(miembros(d).filter(z => z.user_id === u).map(z => z.decimo_id))].flatMap(id => miembros(d).filter(z => z.decimo_id === id && z.user_id !== u).map(z => z.user_id)).filter((v, i, a) => a.indexOf(v) === i).map(id => ({ id, nombre: (d.perfiles[id] || {}).nombre || 'Sin nombre', avatar: null })),
+        invitaciones: d.parts.filter(p => !p.user_id && p.estado === 'pendiente' && (p.invitado_id === u || (p.email || '') === email)).filter(p => { const x = d.decimos.find(y => y.id === p.decimo_id); return x && x.creado_por !== u && !miembro(d, x, u); }).map(p => ({ token: p.token, decimo: json(d, d.decimos.find(y => y.id === p.decimo_id), null) })),
         contactos: [...new Map(d.parts.filter(p => p.user_id !== u && mios.some(x => x.id === p.decimo_id)).map(p => [p.nombre.toLowerCase(), { nombre: p.nombre, email: p.email }])).values()],
       };
     },
@@ -116,7 +123,8 @@ const MockNet = (() => {
       parts.forEach((x, i) => {
         let prev = x.id && d.parts.find(q => q.id === x.id && q.decimo_id === dec.id);
         if (!prev) {
-          prev = { id: id(), decimo_id: dec.id, nombre: x.nombre.trim(), email: (x.email || '').trim().toLowerCase() || null, user_id: x.es_yo ? u : null, importe_cent: x.importe_cent, es_custodio: !!x.es_custodio, estado: x.es_yo ? 'aceptado' : 'pendiente', token: id().replace(/-/g, ''), aceptado_at: x.es_yo ? now() : null, compromiso_at: x.es_yo && x.es_custodio ? now() : null, orden: i };
+          const am = x.amigo_id && !x.es_yo && miembros(d).some(z => z.user_id === u && miembros(d).some(w => w.decimo_id === z.decimo_id && w.user_id === x.amigo_id)) ? x.amigo_id : null;
+          prev = { id: id(), invitado_id: am, decimo_id: dec.id, nombre: x.nombre.trim(), email: (x.email || '').trim().toLowerCase() || null, user_id: x.es_yo ? u : null, importe_cent: x.importe_cent, es_custodio: !!x.es_custodio, estado: x.es_yo ? 'aceptado' : 'pendiente', token: id().replace(/-/g, ''), aceptado_at: x.es_yo ? now() : null, compromiso_at: x.es_yo && x.es_custodio ? now() : null, orden: i };
           d.parts.push(prev);
         } else {
           const cambia = prev.importe_cent !== x.importe_cent || prev.es_custodio !== !!x.es_custodio;
@@ -182,6 +190,7 @@ const MockNet = (() => {
     async urlFoto(path) { return path; },
     async borrarFoto() {},
     async pushPrueba() { return { enviados: 0 }; },
+    async avisarInvitados() { return { enviados: 0 }; },
     // Solo para pruebas: carga resultados en el simulador.
     _premios(anio, estado, resumen, lista) { const d = load(); asegurar(d, anio); Object.assign(d.sorteos[anio], { estado, resumen, actualizado_at: now() }); d.premios[anio] = lista; save(d); },
     _db: load, _save: save,

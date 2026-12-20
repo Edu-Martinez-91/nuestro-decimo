@@ -53,7 +53,7 @@ Every December it is the same story: a *décimo* split with your sister, another
 | 🔔 **Instant alerts** | Phone notifications as soon as one of your tickets wins, even with the app closed. |
 | 💶 **What you take home, net** | Adds up your share of every winning ticket and deducts the 20 % tax on anything above €40,000 per *décimo*. |
 | ⏳ **Claim deadline** | A countdown to the last day to claim, with reminders 30, 7 and 1 day before. |
-| 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
+| 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. From then on no link is needed to add them to another ticket: the invitation reaches them in the app and by email, and they just confirm it. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
 | 💬 **Comments** | Every ticket has its own thread for anything worth noting, such as where it is kept or who paid for it. |
 | 🌗 **Light, dark or system** | Chosen in Settings. |
 | 📅 **Every year** | Each Christmas opens its own season automatically. Earlier ones stay available. |
@@ -86,7 +86,7 @@ The first prize pays €400,000 per *décimo*. If you play €5 (25 %), your gro
 
 > €100,000 − 20 % × (€100,000 − €10,000) = **€82,000 net**
 
-That is the figure the app shows under «Te llevas» (what you take home).
+That is the figure the app shows under «Te llevas» (what you take home). Each holder pays only on their own share: the €40,000 exemption is per *décimo*, and the law splits it among co-owners according to their share (Spanish Income Tax Act 35/2006, 33rd additional provision). That is why it is best to claim it together, each person identified with their percentage.
 
 <p align="center">
   <img src="docs/detalles.png" alt="Winning ticket detail, friends panel and comments">

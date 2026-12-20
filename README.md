@@ -51,7 +51,7 @@ Cada diciembre pasa lo mismo: un décimo a medias con tu hermana, otro a cuartos
 | 🔔 **Avisos al momento** | Notificaciones en el móvil en cuanto uno de tus décimos tiene premio, también con la app cerrada. |
 | 💶 **Lo que te llevas, neto** | Suma tu parte de cada décimo premiado y descuenta el gravamen del 20 % sobre lo que pase de 40.000 € por décimo. |
 | ⏳ **Plazo de cobro** | Cuenta atrás hasta el último día para cobrar, con recordatorios a 30, 7 y 1 día. |
-| 👯 **Amigos** | Si compartes un décimo con alguien y lo confirma, sois amigos. Cada pareja tiene su panel: décimos de cada uno, terminación favorita, premios juntos, quién guarda más los décimos… |
+| 👯 **Amigos** | Si compartes un décimo con alguien y lo confirma, sois amigos. A partir de ahí, para incluirle en otro décimo no hace falta enlace: le llega en la app y por correo, y solo tiene que confirmarlo. Cada pareja tiene su panel: décimos de cada uno, terminación favorita, premios juntos, quién guarda más los décimos… |
 | 💬 **Comentarios** | Cada décimo tiene su hilo para apuntar lo que haga falta, como dónde está guardado o quién lo pagó. |
 | 🌗 **Claro, oscuro o el del sistema** | Se elige en Ajustes. |
 | 📅 **Cada año** | Cada Navidad abre su temporada sola. Las anteriores se quedan consultables. |
@@ -84,7 +84,7 @@ El Gordo paga 400.000 € al décimo. Si juegas 5 € (el 25 %), te corresponden
 
 > 100.000 € − 20 % × (100.000 € − 10.000 €) = **82.000 € netos**
 
-Es la cifra que muestra la app en «Te llevas».
+Es la cifra que muestra la app en «Te llevas». Cada titular paga solo por su parte: los 40.000 € exentos son por décimo y la ley los reparte entre los cotitulares según su cuota (Ley 35/2006 del IRPF, disposición adicional 33.ª). Por eso conviene ir a cobrarlo juntos e identificarse cada uno con su porcentaje.
 
 <p align="center">
   <img src="docs/detalles.png" alt="Detalle de un décimo premiado, panel de amigos y comentarios">

@@ -4,3 +4,4 @@ CONTEXTO_SESION.md
 node_modules/
 *.log
 tools/out/
+supabase/.temp/

@@ -64,12 +64,15 @@ create table if not exists public.nd_participantes (
   token         text not null unique default replace(gen_random_uuid()::text, '-', ''),
   aceptado_at   timestamptz,
   compromiso_at timestamptz,   -- el custodio asume guardar el décimo e ir a cobrarlo con el resto
+  invitado_id   uuid references auth.users on delete set null,  -- amigo invitado directamente: le llega en la app
+  aviso_at      timestamptz,   -- cuándo se le avisó de la invitación (push y correo)
   orden         smallint not null default 0,
   creado_at     timestamptz not null default now()
 );
 create index if not exists nd_part_decimo_idx on public.nd_participantes (decimo_id);
 create index if not exists nd_part_user_idx on public.nd_participantes (user_id);
 create index if not exists nd_part_email_idx on public.nd_participantes (lower(email));
+create index if not exists nd_part_invitado_idx on public.nd_participantes (invitado_id);
 create unique index if not exists nd_part_un_user on public.nd_participantes (decimo_id, user_id) where user_id is not null;
 create unique index if not exists nd_part_un_custodio on public.nd_participantes (decimo_id) where es_custodio;
 
@@ -164,6 +167,21 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.nd_decimos d where d.id = p_decimo and d.creado_por = p_user)
 $$;
 
+-- Miembros de cada décimo (quien lo apunta y quien confirma su parte) y amistad entre dos cuentas.
+create or replace function public.nd_miembros() returns table (decimo_id uuid, anio int, user_id uuid)
+language sql stable security definer set search_path = '' as $$
+  select d.id, d.anio, d.creado_por from public.nd_decimos d
+  union
+  select p.decimo_id, d.anio, p.user_id from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
+  where p.user_id is not null and p.estado = 'aceptado'
+$$;
+
+create or replace function public.nd_son_amigos(p_a uuid, p_b uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_a <> p_b and exists (select 1 from public.nd_miembros() a join public.nd_miembros() b on a.decimo_id = b.decimo_id
+                                where a.user_id = p_a and b.user_id = p_b)
+$$;
+
 -- JSON de un décimo tal como lo ve p_user.
 create or replace function public.nd_decimo_json(p_id uuid, p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -181,7 +199,7 @@ language sql stable security definer set search_path = '' as $$
         'email', case when d.creado_por = p_user or p.user_id = p_user then p.email end,
         'importe_cent', p.importe_cent, 'es_custodio', p.es_custodio, 'estado', p.estado,
         'aceptado_at', p.aceptado_at, 'compromiso_at', p.compromiso_at,
-        'es_yo', p.user_id = p_user, 'con_cuenta', p.user_id is not null,
+        'es_yo', p.user_id = p_user, 'con_cuenta', p.user_id is not null, 'amigo', p.invitado_id is not null,
         'avatar', pf.avatar,
         'token', case when d.creado_por = p_user then p.token end
       ) order by p.orden, p.creado_at)
@@ -234,8 +252,11 @@ begin
       from public.nd_decimos d where public.nd_es_miembro(d.id, v_uid)),
     'invitaciones', (select coalesce(jsonb_agg(jsonb_build_object('token', p.token, 'decimo', public.nd_decimo_json(p.decimo_id, null))), '[]'::jsonb)
       from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
-      where p.user_id is null and p.estado = 'pendiente' and v_email <> '' and lower(p.email) = v_email
+      where p.user_id is null and p.estado = 'pendiente' and (p.invitado_id = v_uid or (v_email <> '' and lower(p.email) = v_email))
         and d.creado_por <> v_uid and not public.nd_es_miembro(d.id, v_uid)),
+    'amigos', (select coalesce(jsonb_agg(jsonb_build_object('id', a.user_id, 'nombre', coalesce(pf.nombre, 'Sin nombre'), 'avatar', pf.avatar) order by pf.nombre), '[]'::jsonb)
+      from (select distinct b.user_id from public.nd_miembros() a join public.nd_miembros() b on a.decimo_id = b.decimo_id
+            where a.user_id = v_uid and b.user_id <> v_uid) a left join public.nd_perfiles pf on pf.user_id = a.user_id),
     'contactos', (select coalesce(jsonb_agg(c order by c ->> 'nombre'), '[]'::jsonb) from (
         select distinct on (lower(p.nombre)) jsonb_build_object('nombre', p.nombre, 'email', p.email) c
         from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
@@ -271,6 +292,7 @@ declare
   v_yo boolean;
   v_cust boolean;
   v_imp int;
+  v_amigo uuid;
   v_orden int := 0;
 begin
   if v_id is not null then
@@ -314,24 +336,28 @@ begin
     v_yo := coalesce((v_part ->> 'es_yo')::boolean, false);
     v_cust := coalesce((v_part ->> 'es_custodio')::boolean, false);
     v_imp := coalesce((v_part ->> 'importe_cent')::int, 0);
+    v_amigo := nullif(v_part ->> 'amigo_id', '')::uuid;
+    if v_amigo is not null and not public.nd_son_amigos(v_uid, v_amigo) then v_amigo := null; end if;
     v_orden := v_orden + 1;
     v_prev := null;
     if v_pid is not null then
       select * into v_prev from public.nd_participantes where id = v_pid and decimo_id = v_id;
     end if;
     if v_prev.id is null then
-      insert into public.nd_participantes (decimo_id, nombre, email, user_id, importe_cent, es_custodio, estado, aceptado_at, compromiso_at, orden)
+      insert into public.nd_participantes (decimo_id, nombre, email, user_id, importe_cent, es_custodio, estado, aceptado_at, compromiso_at, invitado_id, orden)
       values (v_id, left(trim(v_part ->> 'nombre'), 60), nullif(lower(trim(v_part ->> 'email')), ''),
               case when v_yo then v_uid end, v_imp, v_cust,
               case when v_yo then 'aceptado' else 'pendiente' end,
               case when v_yo then now() end,
-              case when v_yo and v_cust then now() end, v_orden)
+              case when v_yo and v_cust then now() end,
+              case when not v_yo then v_amigo end, v_orden)
       returning id into v_pid;
     else
       -- Si cambia lo que alguien juega o quién custodia, esa persona tiene que volver a confirmarlo.
       update public.nd_participantes set
         nombre = left(trim(v_part ->> 'nombre'), 60),
         email = case when user_id is null then nullif(lower(trim(v_part ->> 'email')), '') else email end,
+        invitado_id = case when user_id is null then coalesce(v_amigo, invitado_id) else invitado_id end,
         importe_cent = v_imp, es_custodio = v_cust, orden = v_orden,
         estado = case when user_id = v_uid then 'aceptado'
                       when (importe_cent <> v_imp or es_custodio <> v_cust) and estado = 'aceptado' then 'pendiente'
@@ -468,6 +494,28 @@ begin
   return v_avisos;
 end $$;
 
+-- Invitaciones de un décimo que aún no se han avisado (push al amigo y correo).
+create or replace function public.nd_invitaciones_por_avisar(p_decimo uuid, p_user uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_r jsonb;
+begin
+  with pend as (
+    update public.nd_participantes p set aviso_at = now()
+    from public.nd_decimos d
+    where d.id = p.decimo_id and d.id = p_decimo and d.creado_por = p_user
+      and p.user_id is null and p.estado = 'pendiente' and p.aviso_at is null
+      and (p.invitado_id is not null or p.email is not null)
+    returning p.id, p.nombre, p.token, p.importe_cent, p.es_custodio, p.invitado_id,
+      coalesce(p.email, (select email from public.nd_perfiles where user_id = p.invitado_id)) email,
+      d.numero, d.anio, d.formato
+  )
+  select coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object(
+      'creador', (select coalesce(nombre, 'Alguien') from public.nd_perfiles where user_id = p_user),
+      'precio', (select precio_decimo_cent from public.nd_sorteos s where s.anio = x.anio))), '[]'::jsonb)
+  into v_r from pend x;
+  return v_r;
+end $$;
+
 -- Recordatorios de plazo (30, 7 y 1 día) para décimos premiados sin cobrar.
 create or replace function public.nd_recordatorios() returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -518,13 +566,7 @@ end $$;
 -- Dos personas son amigas en cuanto comparten un décimo con su cuenta: quien lo apunta
 -- y quien confirma su parte, o dos que confirman la suya en el mismo décimo.
 
-create or replace function public.nd_miembros() returns table (decimo_id uuid, anio int, user_id uuid)
-language sql stable security definer set search_path = '' as $$
-  select d.id, d.anio, d.creado_por from public.nd_decimos d
-  union
-  select p.decimo_id, d.anio, p.user_id from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
-  where p.user_id is not null and p.estado = 'aceptado'
-$$;
+
 
 create or replace function public.nd_amigos() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -597,7 +639,7 @@ begin
         'guarda_amiga', (select count(*) from cd d join public.nd_participantes p on p.decimo_id = d.id where p.es_custodio and p.user_id = p_amigo),
         'ultimos', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'anio', anio, 'numero', numero, 'premio_billete', importe_billete) order by anio desc, creado_at desc), '[]'::jsonb)
                     from (select * from cd order by anio desc, creado_at desc limit 12) x)
-      ));
+      )));
 end $$;
 
 -- ───────────────────────── Purga de fotos ─────────────────────────
@@ -624,12 +666,14 @@ revoke all on function public.nd_decimo_json(uuid, uuid) from public, anon, auth
 revoke all on function public.nd_es_miembro(uuid, uuid) from public, anon;
 revoke all on function public.nd_miembros() from public, anon, authenticated;
 revoke all on function public.nd_cifras(uuid, int) from public, anon, authenticated;
+revoke all on function public.nd_son_amigos(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nd_invitaciones_por_avisar(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.nd_es_creador(uuid, uuid) from public, anon;
 grant execute on function public.nd_es_miembro(uuid, uuid), public.nd_es_creador(uuid, uuid) to authenticated;  -- las usan las políticas del bucket
 revoke all on function public.nd_fotos_caducadas() from public, anon, authenticated;
 revoke all on function public.nd_fotos_purgadas(uuid[]) from public, anon, authenticated;
 grant execute on function public.nd_cargar_premios(int, int, jsonb, jsonb), public.nd_recordatorios(),
-  public.nd_fotos_caducadas(), public.nd_fotos_purgadas(uuid[]) to service_role;
+  public.nd_fotos_caducadas(), public.nd_fotos_purgadas(uuid[]), public.nd_invitaciones_por_avisar(uuid, uuid) to service_role;
 
 do $$ declare f text; begin
   foreach f in array array['nd_estado()', 'nd_perfil_nombre(text)', 'nd_decimo_guardar(jsonb)', 'nd_decimo_borrar(uuid)',

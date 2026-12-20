@@ -16,7 +16,11 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const CRON = Deno.env.get("ND_CRON_SECRET") ?? "";
 const VAPID_PUB = Deno.env.get("ND_VAPID_PUBLIC") ?? "";
 const VAPID_PRIV = Deno.env.get("ND_VAPID_PRIVATE") ?? "";
-const VAPID_SUBJECT = Deno.env.get("ND_VAPID_SUBJECT") ?? "https://nuestro-decimo.netlify.app";
+const SITIO = (Deno.env.get("ND_SITE_URL") ?? "https://nuestro-decimo.netlify.app/").replace(/\/?$/, "/");
+const VAPID_SUBJECT = Deno.env.get("ND_VAPID_SUBJECT") ?? SITIO;
+// Correo (opcional): Brevo, con un remitente verificado. Sin clave, solo hay avisos en la app.
+const BREVO_KEY = Deno.env.get("ND_BREVO_KEY") ?? "";
+const MAIL_FROM = Deno.env.get("ND_MAIL_FROM") ?? "";
 if (VAPID_PUB && VAPID_PRIV) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUB, VAPID_PRIV);
 
 // Mínimo por billete de cada premio mayor, en el orden de numero1..numero13 del resumen.
@@ -59,7 +63,7 @@ function validar(anio: number, resumen: Record<string, number>, lista: Record<st
   return null;
 }
 
-async function enviar(avisos: { user_id: string; decimo_id: string | null; titulo: string; cuerpo: string }[]) {
+async function enviar(avisos: { user_id: string; decimo_id: string | null; titulo: string; cuerpo: string; url?: string }[]) {
   if (!avisos.length || !VAPID_PRIV) return { enviados: 0, fallidos: 0 };
   const usuarios = [...new Set(avisos.map((a) => a.user_id))];
   const { data: subs } = await sb.from("nd_push").select("endpoint, user_id, sub").in("user_id", usuarios);
@@ -68,7 +72,7 @@ async function enviar(avisos: { user_id: string; decimo_id: string | null; titul
     (subs ?? []).filter((s) => s.user_id === a.user_id).map(async (s) => {
       const payload = JSON.stringify({
         title: a.titulo, body: a.cuerpo, tag: a.decimo_id ?? "nd",
-        url: a.decimo_id ? `./#d=${a.decimo_id}` : "./",
+        url: a.url ?? (a.decimo_id ? `./#d=${a.decimo_id}` : "./"),
       });
       try {
         await webpush.sendNotification(s.sub, payload, { TTL: 86_400, urgency: "high" });
@@ -81,6 +85,52 @@ async function enviar(avisos: { user_id: string; decimo_id: string | null; titul
     })
   ));
   return { enviados, fallidos };
+}
+
+const eur = (c: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100);
+const pad = (n: number) => String(n).padStart(5, "0");
+const escH = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+
+async function correo(para: string, nombre: string, asunto: string, html: string, texto: string) {
+  if (!BREVO_KEY || !MAIL_FROM || !para) return false;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": BREVO_KEY, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "Nuestro décimo", email: MAIL_FROM }, to: [{ email: para, name: nombre }], subject: asunto, htmlContent: html, textContent: texto }),
+  });
+  return r.ok;
+}
+
+type Inv = { id: string; nombre: string; token: string; importe_cent: number; es_custodio: boolean; invitado_id: string | null; email: string | null; numero: number; anio: number; formato: string; creador: string; precio: number };
+
+// Invitaciones nuevas de un décimo: push si es amigo con cuenta, correo si hay dirección.
+async function avisarInvitados(decimo: string, user: string) {
+  const { data, error } = await sb.rpc("nd_invitaciones_por_avisar", { p_decimo: decimo, p_user: user });
+  if (error) throw new Error(error.message);
+  const invs = (data ?? []) as Inv[];
+  let correos = 0;
+  const push = invs.filter((i) => i.invitado_id).map((i) => ({
+    user_id: i.invitado_id!, decimo_id: null,
+    titulo: `${i.creador} te ha incluido en el ${pad(i.numero)}`,
+    cuerpo: `Navidad ${i.anio} · juegas ${eur(i.importe_cent)}. Confírmalo en la app.`,
+    url: `./#i=${i.token}`,
+  }));
+  for (const i of invs) {
+    if (!i.email) continue;
+    const url = `${SITIO}#i=${i.token}`;
+    const pct = Math.round(i.importe_cent / i.precio * 1000) / 10;
+    const custodio = i.es_custodio ? "<p style=\"margin:0 0 16px;color:#6E6C75\">Tú guardarás el décimo físico: al confirmar te comprometes a no perderlo y a ir con el resto de titulares a cobrarlo.</p>" : "";
+    const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:auto;padding:28px;color:#111015">
+      <p style="margin:0 0 8px;color:#6E6C75">${escH(i.creador)} te ha incluido en un décimo de la Lotería de Navidad ${i.anio}</p>
+      <p style="font-size:44px;font-weight:800;letter-spacing:.06em;margin:8px 0">${pad(i.numero)}</p>
+      <p style="font-size:18px;margin:0 0 16px">Juegas <b>${eur(i.importe_cent)}</b> (${String(pct).replace(".", ",")} % del décimo).</p>
+      ${custodio}
+      <p style="margin:24px 0"><a href="${url}" style="background:#F2A900;color:#111015;padding:14px 22px;border-radius:14px;text-decoration:none;font-weight:700">Confirmar mi parte</a></p>
+      <p style="color:#A3A1AA;font-size:13px">Entra con tu cuenta de Google. Al confirmar queda constancia, con fecha y hora, y te avisaremos si toca.</p></div>`;
+    const texto = `${i.creador} te ha incluido en el décimo ${pad(i.numero)} de la Lotería de Navidad ${i.anio}: juegas ${eur(i.importe_cent)} (${String(pct).replace(".", ",")} %).\n\nConfírmalo aquí: ${url}`;
+    if (await correo(i.email, i.nombre, `Tu parte del décimo ${pad(i.numero)}`, html, texto)) correos++;
+  }
+  return { invitaciones: invs.length, correos, push: await enviar(push) };
 }
 
 async function actualizar() {
@@ -135,6 +185,7 @@ Deno.serve(async (req) => {
     const { data: u } = await sb.auth.getUser(jwt);
     if (!u?.user) return json({ error: "sin_sesion" }, 401);
     const body = await req.json().catch(() => ({}));
+    if (body.accion === "invitar" && typeof body.decimo_id === "string") return json(await avisarInvitados(body.decimo_id, u.user.id));
     if (body.accion !== "prueba") return json({ error: "accion_desconocida" }, 400);
     const r = await enviar([{ user_id: u.user.id, decimo_id: null, titulo: "Nuestro décimo", cuerpo: "Los avisos funcionan. Te avisaremos si tu décimo tiene premio." }]);
     return json(r);
