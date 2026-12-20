@@ -43,9 +43,8 @@ const Premios = (() => {
     return top.nombre + (d.partes.length > 1 ? ' y más' : '');
   }
 
-  // Euros que corresponden a quien juega `cent` céntimos de un décimo de `precio` céntimos.
-  function parte(importeBillete, cent, precio = 2000) {
-    const f = cent / precio;
+  // Euros que corresponden a quien tiene la fracción `f` de un décimo (1/3 = un tercio exacto).
+  function parte(importeBillete, f) {
     const bruto = importeBillete / 10 * f;
     const impuesto = Math.max(0, bruto - EXENTO * f) * GRAVAMEN;
     return { bruto, impuesto, neto: bruto - impuesto };

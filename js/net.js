@@ -75,7 +75,7 @@ const MockNet = (() => {
     premio_billete: (d.premios[dec.anio] || {})[dec.numero] || null,
     participantes: d.parts.filter(p => p.decimo_id === dec.id).sort((a, b) => a.orden - b.orden).map(p => ({
       id: p.id, nombre: p.nombre, email: dec.creado_por === u || p.user_id === u ? p.email : null,
-      importe_cent: p.importe_cent, es_custodio: p.es_custodio, estado: p.estado, aceptado_at: p.aceptado_at, compromiso_at: p.compromiso_at,
+      importe_cent: p.importe_cent, reparto_num: p.reparto_num ?? p.importe_cent, es_custodio: p.es_custodio, estado: p.estado, aceptado_at: p.aceptado_at, compromiso_at: p.compromiso_at,
       es_yo: !!u && p.user_id === u, con_cuenta: !!p.user_id, amigo: !!p.invitado_id, avatar: null, token: dec.creado_por === u ? p.token : null,
     })),
     comentarios: !u ? [] : d.coments.filter(c => c.decimo_id === dec.id).map(c => ({ id: c.id, texto: c.texto, creado_at: c.creado_at, es_mio: c.user_id === u, autor: (d.perfiles[c.user_id] || {}).nombre || 'Alguien', avatar: null })),
@@ -84,7 +84,7 @@ const MockNet = (() => {
   const miembros = d => { const m = []; d.decimos.forEach(x => m.push({ decimo_id: x.id, anio: x.anio, user_id: x.creado_por })); d.parts.forEach(p => { if (p.user_id && p.estado === 'aceptado') { const x = d.decimos.find(y => y.id === p.decimo_id); if (x && !m.some(z => z.decimo_id === x.id && z.user_id === p.user_id)) m.push({ decimo_id: x.id, anio: x.anio, user_id: p.user_id }); } }); return m; };
   const moda = arr => { const c = {}; arr.forEach(v => c[v] = (c[v] || 0) + 1); const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k === undefined ? null : +k; };
   const cifras = (d, u, anio) => {
-    const j = d.parts.filter(p => p.user_id === u && p.estado === 'aceptado' && p.importe_cent > 0).map(p => ({ p, x: d.decimos.find(y => y.id === p.decimo_id) })).filter(o => o.x);
+    const j = d.parts.filter(p => p.user_id === u && p.estado === 'aceptado' && (p.reparto_num ?? p.importe_cent) > 0).map(p => ({ p, x: d.decimos.find(y => y.id === p.decimo_id) })).filter(o => o.x);
     return { decimos_anio: j.filter(o => o.x.anio === anio).length, decimos_total: j.length, anios: new Set(j.map(o => o.x.anio)).size, premiados: j.filter(o => (d.premios[o.x.anio] || {})[o.x.numero]).length, custodio: j.filter(o => o.p.es_custodio).length, terminacion: moda(j.map(o => o.x.numero % 10)), desde: j.length ? Math.min(...j.map(o => o.x.anio)) : null };
   };
   const API = {
@@ -114,8 +114,11 @@ const MockNet = (() => {
       if (!dec) { asegurar(d, p.anio); if (!abierto(p.anio, d)) throw new Error('anio_cerrado'); }
       const parts = p.participantes || [];
       if (!parts.length) throw new Error('sin_participantes');
-      if (parts.reduce((s, x) => s + (x.importe_cent || 0), 0) > (p.jugado_cent || 2000)) throw new Error('reparto_excede');
-      const campos = { numero: +p.numero, serie: p.serie || null, fraccion: p.fraccion || null, formato: p.formato, jugado_cent: p.jugado_cent || 2000, administracion: p.administracion || null, codigo: p.codigo || null, comprado_por: p.comprado_por || null, actualizado_at: now() };
+      const jugado = p.jugado_cent || 2000, den = p.reparto_den || jugado;
+      const numDe = x => x.reparto_num ?? Math.floor((x.importe_cent || 0) * den / jugado);
+      if (parts.reduce((s, x) => s + numDe(x), 0) > den) throw new Error('reparto_excede');
+      const viejoDen = dec ? (dec.reparto_den || dec.jugado_cent) : den;
+      const campos = { numero: +p.numero, serie: p.serie || null, fraccion: p.fraccion || null, formato: p.formato, jugado_cent: jugado, reparto_den: den, administracion: p.administracion || null, codigo: p.codigo || null, comprado_por: p.comprado_por || null, actualizado_at: now() };
       if ('foto_path' in p) campos.foto_path = p.foto_path || null;
       if (!dec) { dec = { id: id(), anio: p.anio, creado_por: u, creado_at: now(), cobrado_at: null, foto_path: null }; d.decimos.push(dec); }
       Object.assign(dec, campos);
@@ -124,15 +127,15 @@ const MockNet = (() => {
         let prev = x.id && d.parts.find(q => q.id === x.id && q.decimo_id === dec.id);
         if (!prev) {
           const am = x.amigo_id && !x.es_yo && miembros(d).some(z => z.user_id === u && miembros(d).some(w => w.decimo_id === z.decimo_id && w.user_id === x.amigo_id)) ? x.amigo_id : null;
-          prev = { id: id(), invitado_id: am, decimo_id: dec.id, nombre: x.nombre.trim(), email: (x.email || '').trim().toLowerCase() || null, user_id: x.es_yo ? u : null, importe_cent: x.importe_cent, es_custodio: !!x.es_custodio, estado: x.es_yo ? 'aceptado' : 'pendiente', token: id().replace(/-/g, ''), aceptado_at: x.es_yo ? now() : null, compromiso_at: x.es_yo && x.es_custodio ? now() : null, orden: i };
+          prev = { id: id(), invitado_id: am, decimo_id: dec.id, nombre: x.nombre.trim(), email: (x.email || '').trim().toLowerCase() || null, user_id: x.es_yo ? u : null, reparto_num: numDe(x), importe_cent: Math.round(jugado * numDe(x) / den), es_custodio: !!x.es_custodio, estado: x.es_yo ? 'aceptado' : 'pendiente', token: id().replace(/-/g, ''), aceptado_at: x.es_yo ? now() : null, compromiso_at: x.es_yo && x.es_custodio ? now() : null, orden: i };
           d.parts.push(prev);
         } else {
-          const cambia = prev.importe_cent !== x.importe_cent || prev.es_custodio !== !!x.es_custodio;
+          const cambia = prev.reparto_num * den !== numDe(x) * viejoDen || prev.es_custodio !== !!x.es_custodio;
           prev.nombre = x.nombre.trim(); if (!prev.user_id) prev.email = (x.email || '').trim().toLowerCase() || null;
           if (prev.user_id === u) { prev.estado = 'aceptado'; if (x.es_custodio && !prev.compromiso_at) prev.compromiso_at = now(); }
           else if (cambia && prev.estado === 'aceptado') { prev.estado = 'pendiente'; prev.aceptado_at = null; prev.compromiso_at = null; }
           if (!x.es_custodio) prev.compromiso_at = null;
-          prev.importe_cent = x.importe_cent; prev.es_custodio = !!x.es_custodio; prev.orden = i;
+          prev.reparto_num = numDe(x); prev.importe_cent = Math.round(jugado * numDe(x) / den); prev.es_custodio = !!x.es_custodio; prev.orden = i;
         }
         keep.push(prev.id);
       });

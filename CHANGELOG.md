@@ -2,6 +2,10 @@
 
 Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
+## 20/12/2026 — Reparto exacto
+
+- **Partes exactas.** «A partes iguales» reparte en fracciones exactas: entre tres, un tercio justo para cada uno, sin céntimo de diferencia. El premio y los impuestos se calculan con esa fracción, y la app muestra «1/3 del décimo» junto al importe.
+
 ## 20/12/2026 — Primera versión
 
 - **Décimos de Navidad compartidos.** Se apunta el número y su formato (físico, online o participación de una peña), quién juega y cuánto. Serie, fracción, administración, código y foto son opcionales. La foto se borra sola al día siguiente del último día de cobro.

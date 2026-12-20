@@ -101,7 +101,7 @@ async function correo(para: string, nombre: string, asunto: string, html: string
   return r.ok;
 }
 
-type Inv = { id: string; nombre: string; token: string; importe_cent: number; es_custodio: boolean; invitado_id: string | null; email: string | null; numero: number; anio: number; formato: string; creador: string; precio: number };
+type Inv = { id: string; nombre: string; token: string; importe_cent: number; pct: number; es_custodio: boolean; invitado_id: string | null; email: string | null; numero: number; anio: number; formato: string; creador: string; precio: number };
 
 // Invitaciones nuevas de un décimo: push si es amigo con cuenta, correo si hay dirección.
 async function avisarInvitados(decimo: string, user: string) {
@@ -118,7 +118,7 @@ async function avisarInvitados(decimo: string, user: string) {
   for (const i of invs) {
     if (!i.email) continue;
     const url = `${SITIO}#i=${i.token}`;
-    const pct = Math.round(i.importe_cent / i.precio * 1000) / 10;
+    const pct = Number(i.pct);
     const custodio = i.es_custodio ? "<p style=\"margin:0 0 16px;color:#6E6C75\">Tú guardarás el décimo físico: al confirmar te comprometes a no perderlo y a ir con el resto de titulares a cobrarlo.</p>" : "";
     const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:auto;padding:28px;color:#111015">
       <p style="margin:0 0 8px;color:#6E6C75">${escH(i.creador)} te ha incluido en un décimo de la Lotería de Navidad ${i.anio}</p>

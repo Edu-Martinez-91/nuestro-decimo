@@ -40,6 +40,7 @@ create table if not exists public.nd_decimos (
   fraccion       smallint check (fraccion between 1 and 10),
   formato        text not null default 'fisico' check (formato in ('fisico','electronico','participacion')),
   jugado_cent    int not null default 2000 check (jugado_cent > 0),  -- lo que se juega al número: 20 € un décimo; en una participación, lo jugado
+  reparto_den    int not null default 2000 check (reparto_den between 1 and 100000),  -- denominador del reparto: la parte de cada uno es reparto_num / reparto_den de lo jugado
   administracion text,   -- administración o entidad (peña, asociación)
   codigo         text,   -- código de barras, localizador o nº de participación
   comprado_por   text,
@@ -58,7 +59,8 @@ create table if not exists public.nd_participantes (
   nombre        text not null check (length(trim(nombre)) > 0),
   email         text,
   user_id       uuid references auth.users on delete set null,
-  importe_cent  int not null default 0 check (importe_cent >= 0),
+  importe_cent  int not null default 0 check (importe_cent >= 0),   -- solo para mostrar (redondeado); la parte exacta es reparto_num / reparto_den
+  reparto_num   int not null default 0 check (reparto_num >= 0),
   es_custodio   boolean not null default false,
   estado        text not null default 'pendiente' check (estado in ('pendiente','aceptado','rechazado')),
   token         text not null unique default replace(gen_random_uuid()::text, '-', ''),
@@ -187,7 +189,7 @@ create or replace function public.nd_decimo_json(p_id uuid, p_user uuid) returns
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'id', d.id, 'anio', d.anio, 'numero', d.numero, 'serie', d.serie, 'fraccion', d.fraccion,
-    'formato', d.formato, 'jugado_cent', d.jugado_cent, 'administracion', d.administracion,
+    'formato', d.formato, 'jugado_cent', d.jugado_cent, 'reparto_den', d.reparto_den, 'administracion', d.administracion,
     'codigo', d.codigo, 'comprado_por', d.comprado_por, 'foto_path', d.foto_path,
     'cobrado_at', d.cobrado_at, 'creado_at', d.creado_at, 'actualizado_at', d.actualizado_at,
     'mio', d.creado_por = p_user,
@@ -197,7 +199,7 @@ language sql stable security definer set search_path = '' as $$
       select jsonb_agg(jsonb_build_object(
         'id', p.id, 'nombre', p.nombre,
         'email', case when d.creado_por = p_user or p.user_id = p_user then p.email end,
-        'importe_cent', p.importe_cent, 'es_custodio', p.es_custodio, 'estado', p.estado,
+        'importe_cent', p.importe_cent, 'reparto_num', p.reparto_num, 'es_custodio', p.es_custodio, 'estado', p.estado,
         'aceptado_at', p.aceptado_at, 'compromiso_at', p.compromiso_at,
         'es_yo', p.user_id = p_user, 'con_cuenta', p.user_id is not null, 'amigo', p.invitado_id is not null,
         'avatar', pf.avatar,
@@ -274,7 +276,9 @@ end $$;
 
 -- Crea o edita un décimo con sus participantes. Solo el creador edita.
 -- p: {id?, anio, numero, serie, fraccion, formato, jugado_cent, administracion, codigo,
---     comprado_por, foto_path, participantes:[{id?, nombre, email, importe_cent, es_custodio, es_yo}]}
+--     comprado_por, foto_path, reparto_den, participantes:[{id?, nombre, email, reparto_num, es_custodio, es_yo, amigo_id}]}
+-- La parte de cada uno es reparto_num / reparto_den de lo jugado: exacta (1/3 es 1/3). Sin reparto_den,
+-- el reparto va en céntimos (reparto_den = jugado_cent y reparto_num = importe_cent).
 create or replace function public.nd_decimo_guardar(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -283,6 +287,9 @@ declare
   v_anio int := (p ->> 'anio')::int;
   v_old public.nd_decimos;
   v_jugado int := coalesce((p ->> 'jugado_cent')::int, 2000);
+  v_den int;
+  v_old_den int;
+  v_num int;
   v_formato text := coalesce(p ->> 'formato', 'fisico');
   v_suma int := 0;
   v_part jsonb;
@@ -310,21 +317,25 @@ begin
   if v_formato = 'electronico' and exists (select 1 from jsonb_array_elements(coalesce(p -> 'participantes', '[]')) e where (e ->> 'es_custodio')::boolean) then
     raise exception 'electronico_sin_custodio';
   end if;
-  select coalesce(sum((e ->> 'importe_cent')::int), 0) into v_suma from jsonb_array_elements(coalesce(p -> 'participantes', '[]')) e;
-  if v_suma > v_jugado then raise exception 'reparto_excede'; end if;
+  v_den := coalesce(nullif(p ->> 'reparto_den', '')::int, v_jugado);
+  if v_den < 1 or v_den > 100000 then raise exception 'reparto_invalido'; end if;
+  v_old_den := coalesce(v_old.reparto_den, v_den);
+  select coalesce(sum(coalesce((e ->> 'reparto_num')::int, (e ->> 'importe_cent')::int * v_den / v_jugado, 0)), 0) into v_suma
+  from jsonb_array_elements(coalesce(p -> 'participantes', '[]')) e;
+  if v_suma > v_den then raise exception 'reparto_excede'; end if;
   if jsonb_array_length(coalesce(p -> 'participantes', '[]')) = 0 then raise exception 'sin_participantes'; end if;
   if jsonb_array_length(coalesce(p -> 'participantes', '[]')) > 50 then raise exception 'demasiados_participantes'; end if;
 
   if v_id is null then
-    insert into public.nd_decimos (anio, numero, serie, fraccion, formato, jugado_cent, administracion, codigo, comprado_por, foto_path, creado_por)
-    values (v_anio, (p ->> 'numero')::int, nullif(p ->> 'serie', '')::smallint, nullif(p ->> 'fraccion', '')::smallint, v_formato, v_jugado,
+    insert into public.nd_decimos (anio, numero, serie, fraccion, formato, jugado_cent, reparto_den, administracion, codigo, comprado_por, foto_path, creado_por)
+    values (v_anio, (p ->> 'numero')::int, nullif(p ->> 'serie', '')::smallint, nullif(p ->> 'fraccion', '')::smallint, v_formato, v_jugado, v_den,
             nullif(trim(p ->> 'administracion'), ''), nullif(trim(p ->> 'codigo'), ''), nullif(trim(p ->> 'comprado_por'), ''),
             nullif(p ->> 'foto_path', ''), v_uid)
     returning id into v_id;
   else
     update public.nd_decimos set
       numero = (p ->> 'numero')::int, serie = nullif(p ->> 'serie', '')::smallint, fraccion = nullif(p ->> 'fraccion', '')::smallint,
-      formato = v_formato, jugado_cent = v_jugado, administracion = nullif(trim(p ->> 'administracion'), ''),
+      formato = v_formato, jugado_cent = v_jugado, reparto_den = v_den, administracion = nullif(trim(p ->> 'administracion'), ''),
       codigo = nullif(trim(p ->> 'codigo'), ''), comprado_por = nullif(trim(p ->> 'comprado_por'), ''),
       foto_path = case when p ? 'foto_path' then nullif(p ->> 'foto_path', '') else foto_path end,
       actualizado_at = now()
@@ -335,7 +346,9 @@ begin
     v_pid := nullif(v_part ->> 'id', '')::uuid;
     v_yo := coalesce((v_part ->> 'es_yo')::boolean, false);
     v_cust := coalesce((v_part ->> 'es_custodio')::boolean, false);
-    v_imp := coalesce((v_part ->> 'importe_cent')::int, 0);
+    v_num := coalesce((v_part ->> 'reparto_num')::int, (v_part ->> 'importe_cent')::int * v_den / v_jugado, 0);
+    if v_num < 0 then raise exception 'reparto_invalido'; end if;
+    v_imp := round(v_jugado::numeric * v_num / v_den)::int;
     v_amigo := nullif(v_part ->> 'amigo_id', '')::uuid;
     if v_amigo is not null and not public.nd_son_amigos(v_uid, v_amigo) then v_amigo := null; end if;
     v_orden := v_orden + 1;
@@ -344,9 +357,9 @@ begin
       select * into v_prev from public.nd_participantes where id = v_pid and decimo_id = v_id;
     end if;
     if v_prev.id is null then
-      insert into public.nd_participantes (decimo_id, nombre, email, user_id, importe_cent, es_custodio, estado, aceptado_at, compromiso_at, invitado_id, orden)
+      insert into public.nd_participantes (decimo_id, nombre, email, user_id, importe_cent, reparto_num, es_custodio, estado, aceptado_at, compromiso_at, invitado_id, orden)
       values (v_id, left(trim(v_part ->> 'nombre'), 60), nullif(lower(trim(v_part ->> 'email')), ''),
-              case when v_yo then v_uid end, v_imp, v_cust,
+              case when v_yo then v_uid end, v_imp, v_num, v_cust,
               case when v_yo then 'aceptado' else 'pendiente' end,
               case when v_yo then now() end,
               case when v_yo and v_cust then now() end,
@@ -358,12 +371,12 @@ begin
         nombre = left(trim(v_part ->> 'nombre'), 60),
         email = case when user_id is null then nullif(lower(trim(v_part ->> 'email')), '') else email end,
         invitado_id = case when user_id is null then coalesce(v_amigo, invitado_id) else invitado_id end,
-        importe_cent = v_imp, es_custodio = v_cust, orden = v_orden,
+        importe_cent = v_imp, reparto_num = v_num, es_custodio = v_cust, orden = v_orden,
         estado = case when user_id = v_uid then 'aceptado'
-                      when (importe_cent <> v_imp or es_custodio <> v_cust) and estado = 'aceptado' then 'pendiente'
+                      when (importe_cent <> v_imp or reparto_num::bigint * v_den <> v_num::bigint * v_old_den or es_custodio <> v_cust) and estado = 'aceptado' then 'pendiente'
                       else estado end,
         aceptado_at = case when user_id = v_uid then coalesce(aceptado_at, now())
-                           when (importe_cent <> v_imp or es_custodio <> v_cust) then null else aceptado_at end,
+                           when (importe_cent <> v_imp or reparto_num::bigint * v_den <> v_num::bigint * v_old_den or es_custodio <> v_cust) then null else aceptado_at end,
         compromiso_at = case when not v_cust then null
                              when user_id = v_uid then coalesce(compromiso_at, now())
                              when es_custodio then compromiso_at else null end
@@ -474,7 +487,8 @@ begin
   end if;
 
   with premiados as (
-    select p.user_id, d.id decimo_id, d.numero, pr.importe_billete, p.importe_cent, s.precio_decimo_cent
+    select p.user_id, d.id decimo_id, d.numero, pr.importe_billete, p.reparto_num,
+      d.jugado_cent::numeric * p.reparto_num / (s.precio_decimo_cent::numeric * d.reparto_den) fraccion
     from public.nd_decimos d
     join public.nd_premios pr on pr.anio = d.anio and pr.numero = d.numero
     join public.nd_sorteos s on s.anio = d.anio
@@ -485,7 +499,7 @@ begin
     select user_id, decimo_id, 'premio:' || importe_billete,
       'Tu décimo ' || lpad(numero::text, 5, '0') || ' tiene premio',
       public.nd_eur(importe_billete / 10.0) || ' € al décimo'
-        || case when importe_cent > 0 then ' · tu parte: ' || public.nd_eur(importe_billete / 10.0 * importe_cent / precio_decimo_cent) || ' €' else '' end
+        || case when reparto_num > 0 then ' · tu parte: ' || public.nd_eur(importe_billete / 10.0 * fraccion) || ' € brutos' else '' end
     from premiados
     on conflict (user_id, decimo_id, clave) do nothing
     returning user_id, decimo_id, titulo, cuerpo
@@ -506,6 +520,7 @@ begin
       and p.user_id is null and p.estado = 'pendiente' and p.aviso_at is null
       and (p.invitado_id is not null or p.email is not null)
     returning p.id, p.nombre, p.token, p.importe_cent, p.es_custodio, p.invitado_id,
+      round(100.0 * d.jugado_cent * p.reparto_num / (select precio_decimo_cent from public.nd_sorteos s where s.anio = d.anio) / d.reparto_den, 1) pct,
       coalesce(p.email, (select email from public.nd_perfiles where user_id = p.invitado_id)) email,
       d.numero, d.anio, d.formato
   )
@@ -591,7 +606,7 @@ language sql stable security definer set search_path = '' as $$
     select d.anio, d.numero, p.es_custodio, pr.importe_billete
     from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
     left join public.nd_premios pr on pr.anio = d.anio and pr.numero = d.numero
-    where p.user_id = p_user and p.estado = 'aceptado' and p.importe_cent > 0
+    where p.user_id = p_user and p.estado = 'aceptado' and p.reparto_num > 0
   )
   select jsonb_build_object(
     'decimos_anio', count(*) filter (where anio = p_anio),
