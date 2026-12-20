@@ -1,0 +1,18 @@
+# Historial de cambios
+
+Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
+
+## 20/12/2026 — Primera versión
+
+- **Décimos de Navidad compartidos.** Se apunta el número y su formato (físico, online o participación de una peña), quién juega y cuánto. Serie, fracción, administración, código y foto son opcionales.
+- **Invitaciones** por WhatsApp, correo, el menú de compartir del móvil o un enlace. Cada persona confirma su parte con su cuenta de Google y queda constancia con fecha y hora. Si se cambia una parte ya confirmada, hay que volver a confirmarla.
+- **Custodio del décimo físico**, que se compromete a no perderlo y a ir con el resto de titulares a cobrarlo.
+- **Constancia compartible** con todos los titulares, sus partes y sus confirmaciones.
+- **Resultados automáticos el día del sorteo**, validados contra los premios mayores antes de cargarse. Cada premio se desglosa por categorías.
+- **Avisos en el móvil** cuando un décimo tiene premio, y recordatorios antes de que caduque el plazo de cobro.
+- **Lo que te llevas:** suma de tu parte de cada décimo premiado, con el gravamen del 20 % ya descontado.
+- **Cuenta atrás del plazo de cobro** (3 meses desde el día siguiente al sorteo) y marca de «cobrado».
+- **Amigos:** quienes comparten un décimo pasan a ser amigos, con un panel de estadísticas de los dos.
+- **Comentarios** en cada décimo, abiertos a todos los que juegan.
+- **Temporadas por año:** se pueden apuntar décimos desde el 1 de junio hasta el último día de cobro.
+- **Modo claro, oscuro o el del sistema.** Se puede instalar en la pantalla de inicio, con su propio icono.

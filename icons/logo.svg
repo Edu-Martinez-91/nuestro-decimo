@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs><linearGradient id="oro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD75E"/><stop offset="1" stop-color="#F2A900"/></linearGradient></defs>
+<ellipse cx="256" cy="232" rx="44.4" ry="148.0" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="8.2" opacity="0.55"/>
+<ellipse cx="256" cy="232" rx="100.6" ry="148.0" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="8.2" opacity="0.55"/>
+<line x1="108" y1="232" x2="404" y2="232" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="8.2" opacity="0.00"/>
+<path d="M399.6,267.8 A148,148 0 1 0 320.9,365.0" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"/>
+<g opacity="1.00">
+<circle cx="244" cy="232" r="60" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"/>
+<path d="M304,176 L304,254 C304,302 381.6,311.8 399.6,267.8" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"/>
+</g>
+<g opacity="1.00">
+<path d="M108,232 H84 M404,232 H428" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="19.2"/>
+<path d="M84,232 L58,450 M428,232 L454,450 M36,450 H476" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="19.2"/>
+<circle cx="84" cy="232" r="14.9" fill="url(#oro)"/><circle cx="428" cy="232" r="14.9" fill="url(#oro)"/>
+<path d="M428,232 L450,186 L474,186" fill="none" stroke="url(#oro)" stroke-linecap="round" stroke-linejoin="round" stroke-width="14.4"/>
+<circle cx="478" cy="186" r="12.0" fill="url(#oro)"/>
+</g>
+</svg>

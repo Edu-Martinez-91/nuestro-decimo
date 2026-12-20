@@ -1,0 +1,6 @@
+CONTEXTO_SESION.md
+.DS_Store
+.netlify/
+node_modules/
+*.log
+tools/out/

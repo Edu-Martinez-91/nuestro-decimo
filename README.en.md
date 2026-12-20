@@ -1,0 +1,126 @@
+<p align="center">
+  <img src="icons/icon-192.png" width="96" alt="Nuestro décimo logo: an @ that is a lottery drum">
+</p>
+
+<h1 align="center">Nuestro décimo</h1>
+
+<p align="center">
+  <b>The Christmas lottery tickets you share, in one place.</b><br>
+  Who plays how much, who keeps the ticket and whether it won, the moment it happens.
+</p>
+
+<p align="center">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-F2A900?style=flat-square">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-installable-111015?style=flat-square">
+  <img alt="No build" src="https://img.shields.io/badge/JS-no%20build-111015?style=flat-square">
+  <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ECF8E?style=flat-square">
+  <img alt="Light and dark" src="https://img.shields.io/badge/theme-light%20%C2%B7%20dark-F4F3EF?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="README.md">🇪🇸 Español</a> · 🇬🇧 <b>English</b> · <a href="CHANGELOG.md">📋 Changelog</a>
+</p>
+
+<p align="center">
+  <img src="docs/pantallas.png" alt="Nuestro décimo screens: ticket list, ticket detail, prizes in dark mode and the friends panel">
+</p>
+
+> The app itself is in Spanish: it is built for Spain's Christmas Lottery (*Sorteo de Navidad*), drawn every 22 December. A *décimo* is a tenth of a full ticket and costs €20.
+
+---
+
+## The idea
+
+Every December it is the same story: a *décimo* split with your sister, another one shared four ways at work, a share from the local club… and in the end nobody remembers who paid what, who has the paper ticket or whether any of them won.
+
+**Nuestro décimo** solves this with an app that lives on your home screen. You enter the number, say who plays and how much, and send each person their own link. When they confirm with their Google account, there is a **timestamped record** of what each person plays. On draw day the app checks the prizes by itself and **notifies you straight away** if one of your tickets wins.
+
+<p align="center">
+  <img src="docs/portada.png" alt="From the lottery drum to the @: the logo links the draw with the people who share it">
+</p>
+
+<p align="center"><sub>From the drum to the @: what matters about a ticket is who you share it with.</sub></p>
+
+## What it does
+
+| | |
+|---|---|
+| 🎟️ **Add a ticket in seconds** | A big number and little else. Paper, online or a club share. Series, fraction, lottery office, code and photo only if you want them. |
+| 🤝 **Split the stake** | In euros, with the percentage next to it. Equal shares in one tap, odd cent included. |
+| ✉️ **Invite the others** | By WhatsApp, email, the phone's share menu or by copying the link. If you add their email, the invitation shows up when they sign in, even if they never open the link. |
+| 🔐 **Who keeps it** | For a paper ticket you choose who looks after it. That person commits to not losing it and to going with the other holders to claim it, all of them identifying as beneficiaries. |
+| 📜 **A record** | Every confirmation is stored with its date and time. If someone's share changes, they have to confirm it again. The record can be shared as text in one tap. |
+| 🔔 **Instant alerts** | Phone notifications as soon as one of your tickets wins, even with the app closed. |
+| 💶 **What you take home, net** | Adds up your share of every winning ticket and deducts the 20 % tax on anything above €40,000 per *décimo*. |
+| ⏳ **Claim deadline** | A countdown to the last day to claim, with reminders 30, 7 and 1 day before. |
+| 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
+| 💬 **Comments** | Every ticket has its own thread for anything worth noting, such as where it is kept or who paid for it. |
+| 🌗 **Light, dark or system** | Chosen in Settings. |
+| 📅 **Every year** | Each Christmas opens its own season automatically. Earlier ones stay available. |
+
+<p align="center">
+  <img src="docs/compartir.png" alt="New ticket, invitation by WhatsApp or email, and the other person's confirmation">
+</p>
+
+## How prizes are checked
+
+During the draw, a server function downloads every minute the prize list published by [an open mirror of RTVE's results](https://github.com/pclemente/NumerosLoteriaNavidad). It matches the list against the stored tickets and sends the alerts.
+
+- **Speed:** prizes arrive a few minutes after the broadcast. While the app is open, the list refreshes on its own.
+- **Reliability:** before a list is loaded, it must belong to that year's draw and agree with the top prizes. Last year's data cannot slip in.
+- **Breakdown:** each prize is explained part by part (first prize, adjacent numbers, hundreds, last two digits, refund, *pedrea*). The calculation was validated against all 14,029 winning numbers of 2025.
+- **Before claiming,** always check on [loteriasyapuestas.es](https://www.loteriasyapuestas.es).
+
+## Key dates
+
+| | |
+|---|---|
+| **Draw** | 22 December, from 9:00 |
+| **Tickets can be added** | from 1 June until the last day to claim |
+| **Last day to claim** | 3 months from the day after the draw. For Christmas 2026: **22 March 2027**. If it falls on a Sunday, it moves to Monday. |
+| **Where to claim** | Up to €2,000 per *décimo*, at any lottery office. Above that, at a partner bank. |
+
+## Tax, with an example
+
+The first prize pays €400,000 per *décimo*. If you play €5 (25 %), your gross share is €100,000. The first €10,000 (25 % of the €40,000 exemption) is tax-free, and 20 % is withheld from the rest:
+
+> €100,000 − 20 % × (€100,000 − €10,000) = **€82,000 net**
+
+That is the figure the app shows under «Te llevas» (what you take home).
+
+<p align="center">
+  <img src="docs/detalles.png" alt="Winning ticket detail, friends panel and comments">
+</p>
+
+## Under the hood
+
+```
+ Phone (PWA: HTML + CSS + JS, no build)
+   │  Google sign-in · function calls · photos
+   ▼
+ Supabase ── Postgres (nd_* tables, RLS with no direct access, everything through functions)
+   │          Auth (Google) · Storage (private photos per ticket)
+   │
+   ├── pg_cron ──► nd-resultados Edge Function ──► results mirror
+   │                       │
+   └────────────────────── └──► Web Push ──► phone notifications
+```
+
+- **No build step and no client dependencies.** Static files, served as they are.
+- **Security on the server.** The client never touches the tables. Every function checks who is calling and whether they belong to the ticket.
+- **Privacy.** A ticket is visible only to whoever added it and to those who confirmed their share. The friends panel shows counts only, never amounts from tickets you do not share.
+- **Local simulator.** Without Supabase configured, the whole app runs in the browser with test data.
+
+## Run your own
+
+1. **Supabase.** Run [`supabase/schema.sql`](supabase/schema.sql), enable the Google provider in Auth and add your site URL to the redirect URLs.
+2. **Results function.** Deploy [`supabase/functions/nd-resultados`](supabase/functions/nd-resultados/index.ts) without JWT verification, with the secrets `ND_CRON_SECRET`, `ND_VAPID_PUBLIC`, `ND_VAPID_PRIVATE` and `ND_VAPID_SUBJECT`. Generate the VAPID keys with `npx web-push generate-vapid-keys`.
+3. **Schedule.** Store the function URL and the secret in Vault, then run [`supabase/cron.sql`](supabase/cron.sql).
+4. **Website.** Put the public VAPID key in [`js/config.js`](js/config.js) and publish on Netlify with the `SUPABASE_URL` and `SUPABASE_ANON_KEY` variables ([`netlify.toml`](netlify.toml) injects them on deploy).
+5. **Locally,** with none of the above: `python3 -m http.server` and open `http://localhost:8000/?as=edu`.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Edu Martinez
+
+<sub>Nuestro décimo is not affiliated with Loterías y Apuestas del Estado or RTVE. Results are shown for information only.</sub>

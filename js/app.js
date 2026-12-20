@@ -1,0 +1,758 @@
+/* Nuestro décimo — interfaz. */
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(5, '0');
+const vibra = () => navigator.vibrate && navigator.vibrate(8);
+const fmtEur = (e, dec) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: dec ?? (Math.round(e * 100) % 100 ? 2 : 0), maximumFractionDigits: 2 }).format(e).replace(/ /g, ' ');
+const cent = c => fmtEur(c / 100);
+const pct = (c, total) => { const p = c / total * 100; return (Math.round(p * 10) / 10).toLocaleString('es-ES') + ' %'; };
+const fecha = (d, año = true) => new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(año ? { year: 'numeric' } : {}) }).replace('.', '');
+const fechaHora = d => new Date(d).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dias = (de, a) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 86400000);
+const inicial = n => (String(n || '?').trim()[0] || '?').toUpperCase();
+const nombres = arr => arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' y ' + arr[arr.length - 1];
+const FORMATOS = { fisico: 'Décimo físico', electronico: 'Décimo online', participacion: 'Participación' };
+const ERRORES = {
+  anio_cerrado: 'Ya no se pueden apuntar décimos de ese sorteo: el plazo de cobro ha terminado.',
+  reparto_excede: 'Entre todos jugáis más de lo que vale el décimo.',
+  sin_participantes: 'Añade al menos a una persona que juegue.',
+  numero_invalido: 'El número tiene que tener 5 cifras.',
+  invitacion_no_existe: 'Esta invitación ya no existe. Puede que el décimo se haya borrado.',
+  invitacion_ocupada: 'Otra cuenta ya ha confirmado esta participación.',
+  ya_participas: 'Ya participas en este décimo con tu cuenta.',
+  solo_creador: 'Solo quien apuntó el décimo puede cambiarlo.',
+  electronico_sin_custodio: 'Un décimo online no tiene custodio.',
+  sin_sesion: 'Tu sesión ha caducado. Vuelve a entrar.',
+};
+const errTxt = e => { const m = String(e && e.message || e); const k = Object.keys(ERRORES).find(k => m.includes(k)); return k ? ERRORES[k] : 'No se ha podido completar. Inténtalo de nuevo.'; };
+
+const I = {
+  mas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  campana: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+  arroba: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M15.6 8.5v5.2c0 1.6 1 2.6 2.4 2.6 1.6 0 2.5-1.6 2.5-4.3A8.5 8.5 0 1 0 16 19.6"/></svg>',
+  compartir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5 5.3 16A8 8 0 1 1 8 18.7Z"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7 7.5 6 7.5-6"/></svg>',
+  copiar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>',
+  foto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  enviar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  boleto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4Z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg>',
+  gente: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17 13.8a5.5 5.5 0 0 1 3.5 5.2"/></svg>',
+  trofeo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4.5h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6.5H5a3 3 0 0 0 3 4M16 6.5h3a3 3 0 0 1-3 4M12 13.5V17M8.5 20h7"/></svg>',
+};
+
+function logo(anim = false, size = 30) {
+  const st = 'fill="none" stroke="url(#ndoro)" stroke-linecap="round" stroke-linejoin="round"';
+  return `<svg viewBox="0 0 512 512" width="${size}" height="${size}" class="${anim ? 'anim' : ''}" aria-hidden="true">
+  <defs><linearGradient id="ndoro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD75E"/><stop offset="1" stop-color="#F2A900"/></linearGradient></defs>
+  <g class="varillas" opacity=".55"><ellipse cx="256" cy="232" rx="44" ry="148" ${st} stroke-width="9"/><ellipse cx="256" cy="232" rx="101" ry="148" ${st} stroke-width="9"/></g>
+  ${anim ? `<g class="bolas" fill="url(#ndoro)"><circle cx="194" cy="324" r="17"/><circle cx="232" cy="340" r="17"/><circle cx="272" cy="336" r="17"/><circle cx="310" cy="322" r="17"/><circle cx="216" cy="302" r="15"/><circle cx="258" cy="306" r="15"/><circle cx="294" cy="294" r="15"/></g>` : ''}
+  <path class="anillo" d="M399.6,267.8 A148,148 0 1 0 320.9,365.0" ${st} stroke-width="26"/>
+  <g class="letra"><circle cx="244" cy="232" r="60" ${st} stroke-width="26"/><path d="M304,176 L304,254 C304,302 381.6,311.8 399.6,267.8" ${st} stroke-width="26"/></g>
+  <g class="soporte"><path d="M108,232 H84 M404,232 H428 M84,232 L58,450 M428,232 L454,450 M36,450 H476" ${st} stroke-width="20"/><circle cx="84" cy="232" r="15" fill="url(#ndoro)"/><circle cx="428" cy="232" r="15" fill="url(#ndoro)"/><path d="M428,232 L450,186 L474,186" ${st} stroke-width="15"/><circle cx="478" cy="186" r="12" fill="url(#ndoro)"/></g>
+</svg>`;
+}
+
+/* ───────────── Estado ───────────── */
+const S = { data: null, anio: null, cargado: false, timer: null, vista: 'decimos', amigos: null };
+const yo = () => S.data && S.data.me;
+const sorteo = a => S.data.sorteos.find(s => s.anio === a);
+const decimosDe = a => S.data.decimos.filter(d => d.anio === a);
+const miParte = d => d.participantes.find(p => p.es_yo);
+
+function premioDe(d) {
+  if (!d.premio_billete) return null;
+  const s = sorteo(d.anio) || { precio_decimo_cent: 2000 };
+  const precio = s.precio_decimo_cent;
+  const total = Premios.parte(d.premio_billete, d.jugado_cent, precio);
+  const p = miParte(d);
+  const mio = p && p.importe_cent > 0 ? Premios.parte(d.premio_billete, p.importe_cent, precio) : null;
+  return { total, mio, titulo: Premios.titulo(d.numero, d.premio_billete, s.resumen), alDecimo: d.premio_billete / 10 };
+}
+
+/* ───────────── Arranque ───────────── */
+async function boot() {
+  aplicarTema();
+  try { await Net.init(); } catch (e) { return pintar(`<div class="cargando"><p class="muted">No se ha podido conectar.</p></div>`); }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.tipo === 'abrir') { location.hash = e.data.hash || ''; cargar(); } });
+  const ses = await Net.session();
+  Net.onAuth(s => { if (s && !S.cargado) cargar(); });
+  if (!ses) return entrada();
+  cargar();
+}
+
+function pintar(html) { $('#app').innerHTML = html; }
+
+function entrada() {
+  const invitado = /#i=/.test(location.hash) || /#i=/.test(sessionStorage.getItem('nd_hash') || '');
+  pintar(`<div class="entrada">
+    <div class="logo">${logo(true, 180)}</div>
+    <h1>Nuestro décimo</h1>
+    <p>${invitado ? 'Te han incluido en un décimo de la Lotería de Navidad. Entra para confirmar tu parte.' : 'Apunta los décimos que compartes, quién juega cuánto, y entérate al momento si toca.'}</p>
+    <button class="btn" id="g"><span class="g"><svg viewBox="0 0 48 48" width="14" height="14"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3A12 12 0 1 1 24 12a11.9 11.9 0 0 1 8.4 3.3l5.7-5.7A20 20 0 1 0 44 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8A12 12 0 0 1 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7A20 20 0 0 0 6.3 14.7z"/><path fill="#4CAF50" d="M24 44a20 20 0 0 0 13.5-5.2l-6.2-5.3A12 12 0 0 1 12.7 28l-6.5 5A20 20 0 0 0 24 44z"/><path fill="#1976D2" d="M43.6 20.5H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C41 35.6 44 30.3 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg></span>Continuar con Google</button>
+    <div class="legal">Tus décimos solo los ven las personas con las que los compartes.</div>
+  </div>`);
+  $('#g').onclick = () => { vibra(); Net.signIn(); };
+}
+
+async function cargar() {
+  try {
+    S.data = await Net.call('nd_estado');
+    if (S.vista === 'amigos') S.amigos = null;
+  } catch (e) {
+    if (/sin_sesion|JWT/i.test(e.message)) { await Net.signOut(); return entrada(); }
+    return pintar(`<div class="cargando"><div style="text-align:center"><p class="muted">${esc(errTxt(e))}</p><button class="btn sec" onclick="cargar()">Reintentar</button></div></div>`);
+  }
+  const primera = !S.cargado;
+  S.cargado = true;
+  if (!S.anio || !sorteo(S.anio)) S.anio = (S.data.sorteos.find(s => s.abierto) || S.data.sorteos[0] || {}).anio;
+  render();
+  celebrar();
+  programarRefresco();
+  if (primera) {
+    const h = sessionStorage.getItem('nd_hash') || location.hash;
+    sessionStorage.removeItem('nd_hash');
+    rutas(h);
+  }
+}
+window.addEventListener('hashchange', () => S.cargado && rutas(location.hash));
+function rutas(h) {
+  const m = /#(i|d)=([\w-]+)/.exec(h || '');
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (m[1] === 'i') invitacion(m[2]);
+  else { const d = S.data.decimos.find(x => x.id === m[2]); if (d) detalle(d.id); }
+}
+
+// Durante el sorteo, la lista se actualiza sola cada minuto mientras la app está abierta.
+function programarRefresco() {
+  clearInterval(S.timer);
+  const s = sorteo(S.anio);
+  if (!s) return;
+  const vivo = s.estado >= 1 && s.estado < 3 || S.data.hoy === s.fecha_sorteo;
+  if (vivo) S.timer = setInterval(() => { if (!document.hidden && !$('.hoja.on')) cargar(); }, 60000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.cargado && !$('.hoja.on')) cargar(); });
+
+/* ───────────── Inicio ───────────── */
+function inicio() {
+  const s = sorteo(S.anio);
+  const me = yo();
+  const lista = decimosDe(S.anio).sort((a, b) => (b.premio_billete || 0) - (a.premio_billete || 0) || a.creado_at.localeCompare(b.creado_at));
+  const varios = S.data.sorteos.length > 1;
+  const juego = lista.reduce((t, d) => t + ((miParte(d) || {}).importe_cent || 0), 0);
+  let h = cabecera();
+  if (!s) { pintar(h + `<div class="vacio"><p>No hay sorteos abiertos.</p></div>` + nav(false)); enlazarNav(); return; }
+  h += `<button class="temporada" id="temp" ${varios ? '' : 'disabled'}>Navidad ${s.anio}${varios ? `<span class="chev">${I.chev}</span>` : ''}</button>
+  <p class="sub">${lista.length ? `${lista.length} ${lista.length === 1 ? 'décimo' : 'décimos'}${juego ? ` · juegas ${cent(juego)}` : ''}` : 'Sorteo del 22 de diciembre'}</p>`;
+
+  S.data.invitaciones.filter(i => i.decimo.anio === s.anio || true).length && (h += `<button class="banda oro" id="invs"><span class="ico">${I.arroba}</span><span class="grow"><b>Te han incluido en ${S.data.invitaciones.length === 1 ? 'un décimo' : S.data.invitaciones.length + ' décimos'}</b><span class="muted">Confírmalo para que quede constancia</span></span></button>`);
+  h += estadoSorteo(s, lista);
+  h += mayores(s);
+  h += botin(s, lista);
+  if (lista.length && pedirAvisos()) h += `<button class="banda" id="avisos"><span class="ico">${I.campana}</span><span><b>Activa los avisos</b><span class="muted">Te avisamos en cuanto salga un premio tuyo</span></span></button>`;
+
+  if (!lista.length) {
+    h += `<div class="vacio">${logo(false, 120)}<h2>Tu primer décimo</h2><p>${s.abierto ? 'Apunta el número, quién juega y cuánto. Luego invita al resto para que quede constancia.' : 'De este sorteo ya no se pueden apuntar décimos.'}</p></div>`;
+  } else {
+    h += `<div class="lista">${lista.map(tarjeta).join('')}</div>`;
+  }
+  h += `<p class="fuente">Plazo para cobrar los premios: hasta el ${fecha(s.fecha_caducidad)}.</p>`;
+  h += nav(s.abierto);
+  pintar(h);
+  enlazarNav();
+  $('#temp') && varios && ($('#temp').onclick = temporadas);
+  $('#invs') && ($('#invs').onclick = () => invitacion(S.data.invitaciones[0].token));
+  $('#avisos') && ($('#avisos').onclick = activarAvisos);
+  $$('.decimo').forEach(b => b.onclick = () => { vibra(); detalle(b.dataset.id); });
+}
+
+function estadoSorteo(s, lista) {
+  const hoy = S.data.hoy;
+  const falta = dias(hoy, s.fecha_sorteo);
+  if (falta > 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>${falta === 1 ? 'El sorteo es mañana' : `Faltan ${falta} días para el sorteo`}</b><span class="muted">${fecha(s.fecha_sorteo)} a las 9:00</span></span></div>`;
+  if (s.estado <= 1 && falta === 0 && s.estado === 0) return `<div class="banda"><span class="vivo"></span><span><b>Hoy es el sorteo</b><span class="muted">Empieza a las 9:00 · la lista se actualiza sola</span></span></div>`;
+  if (s.estado === 1) return `<div class="banda"><span class="vivo"></span><span><b>En directo</b><span class="muted">Los premios se van comprobando solos${s.actualizado_at ? ' · ' + new Date(s.actualizado_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : ''}</span></span></div>`;
+  const quedan = dias(hoy, s.fecha_caducidad);
+  if (quedan < 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>Plazo de cobro terminado</b><span class="muted">Acabó el ${fecha(s.fecha_caducidad)}</span></span></div>`;
+  if (lista.length && !lista.some(d => d.premio_billete)) return `<div class="banda"><span class="ico">${I.ok}</span><span><b>Sin premio esta vez</b><span class="muted">${s.estado >= 3 ? 'Comprobado con la lista oficial' : 'Lista provisional del sorteo'}</span></span></div>`;
+  return '';
+}
+
+function mayores(s) {
+  const r = s.resumen;
+  if (!r || s.estado < 1) return '';
+  const items = [['El Gordo', r.n1, 'gordo'], ['2º', r.n2], ['3º', r.n3], ['4º', r.n4], ['4º', r.n5], ...[6, 7, 8, 9, 10, 11, 12, 13].map(i => ['5º', r['n' + i]])].filter(x => x[1] > 0);
+  if (!items.length) return '';
+  return `<div class="mayores">${items.map(([k, v, c]) => `<div class="mayor ${c || ''}"><div class="k">${k}</div><div class="v num">${pad(v)}</div></div>`).join('')}</div>`;
+}
+
+// Lo que te llevas: suma de tu parte de cada décimo premiado, con el gravamen descontado.
+function botin(s, lista) {
+  const prem = lista.filter(d => d.premio_billete).map(d => ({ d, p: premioDe(d) })).filter(x => x.p.mio);
+  if (!prem.length) return '';
+  const bruto = prem.reduce((t, x) => t + x.p.mio.bruto, 0);
+  const imp = prem.reduce((t, x) => t + x.p.mio.impuesto, 0);
+  const pendientes = prem.filter(x => !x.d.cobrado_at);
+  const quedan = dias(S.data.hoy, s.fecha_caducidad);
+  const total = dias(s.fecha_sorteo, s.fecha_caducidad);
+  let plazo = '';
+  if (pendientes.length && quedan >= 0) {
+    plazo = `<div class="plazo"><span class="ico" style="color:${quedan <= 7 ? 'var(--bad)' : 'var(--tx2)'}">${quedan === 0 ? 'Hoy es el último día' : `Quedan <b>${quedan}</b> ${quedan === 1 ? 'día' : 'días'}`} para cobrar</span><div class="barra"><i style="width:${Math.max(3, Math.min(100, quedan / total * 100))}%"></i></div></div>`;
+  } else if (!pendientes.length) plazo = `<div class="plazo"><span class="estado-p ok">${I.ok} Todo cobrado</span></div>`;
+  return `<div class="card botin">
+    <div class="lbl">Te llevas${prem.length > 1 ? ` · ${prem.length} décimos premiados` : ''}</div>
+    <div class="total num">${fmtEur(bruto - imp)}</div>
+    ${imp > 0 ? `<div class="fila"><span>Premio</span><b class="num">${fmtEur(bruto)}</b></div><div class="fila"><span>Gravamen del 20 %</span><b class="num">−${fmtEur(imp)}</b></div><div class="nota">Hacienda retiene el 20 % de lo que pase de 40.000 € por décimo, en proporción a tu parte.</div>` : `<div class="fila"><span>Libre de impuestos: no pasa de 40.000 € por décimo</span></div>`}
+    ${plazo}
+  </div>`;
+}
+
+function tarjeta(d) {
+  const p = miParte(d);
+  const otros = d.participantes.filter(x => !x.es_yo && x.estado !== 'rechazado').map(x => x.nombre);
+  let det;
+  if (p && p.importe_cent >= d.jugado_cent) det = d.formato === 'participacion' ? `Juegas ${cent(p.importe_cent)}` : 'Juegas el décimo entero';
+  else if (p && p.importe_cent > 0) det = `Juegas ${cent(p.importe_cent)}${otros.length ? ' · con ' + nombres(otros) : ''}`;
+  else det = otros.length ? 'Para ' + nombres(otros) : FORMATOS[d.formato];
+  const pr = premioDe(d);
+  const pend = d.mio && d.participantes.some(x => !x.es_yo && x.estado === 'pendiente');
+  let der = '';
+  if (pr) der = `<span class="chip oro num">+${fmtEur(pr.mio ? pr.mio.neto : pr.total.neto)}</span>`;
+  else if (pend) der = `<span class="chip warn"><span class="punto"></span> Pendiente</span>`;
+  else if (d.participantes.length > 1) der = `<div class="pila">${d.participantes.filter(x => x.estado !== 'rechazado').slice(0, 3).map(x => `<span class="avatar xs">${x.avatar ? `<img src="${esc(x.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(x.nombre))}</span>`).join('')}</div>`;
+  return `<button class="card decimo ${pr ? 'premiado' : ''}" data-id="${d.id}">
+    <div class="info"><div class="n num">${pad(d.numero)}</div><div class="det">${esc(det)}</div></div>
+    <div class="der">${der}</div></button>`;
+}
+
+/* ───────────── Navegación ───────────── */
+function render() { S.vista === 'amigos' ? vistaAmigos() : inicio(); }
+function cabecera() {
+  const me = yo();
+  return `<div class="top">
+    <div class="marca">${logo(false, 30)}<span>Nuestro décimo</span></div>
+    <button class="avatar" id="perfil" aria-label="Ajustes">${me.avatar ? `<img src="${esc(me.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(me.nombre))}</button>
+  </div>`;
+}
+function nav(puedeNuevo = true) {
+  return `<nav class="nav">
+    <button data-v="decimos" class="${S.vista === 'decimos' ? 'on' : ''}">${I.boleto}<span>Décimos</span></button>
+    ${puedeNuevo ? `<button class="nuevo" id="nuevo" aria-label="Nuevo décimo">${I.mas}</button>` : '<span class="nuevo-vacio"></span>'}
+    <button data-v="amigos" class="${S.vista === 'amigos' ? 'on' : ''}">${I.gente}<span>Amigos</span></button>
+  </nav>`;
+}
+function enlazarNav() {
+  $('#perfil').onclick = ajustes;
+  $('#nuevo') && ($('#nuevo').onclick = () => { vibra(); editor(); });
+  $$('.nav [data-v]').forEach(b => b.onclick = () => { if (S.vista === b.dataset.v) return; S.vista = b.dataset.v; vibra(); window.scrollTo(0, 0); render(); });
+}
+
+/* ───────────── Amigos ───────────── */
+async function vistaAmigos() {
+  const s = sorteo(S.anio);
+  const base = cabecera() + `<h1 class="temporada" style="display:block">Amigos</h1><p class="sub">Con quienes compartes décimos</p>`;
+  if (!S.amigos) pintar(base + `<div class="cargando" style="min-height:30vh"><span class="spin"></span></div>` + nav(s && s.abierto)), enlazarNav();
+  try { S.amigos = await Net.call('nd_amigos'); } catch (e) { S.amigos = S.amigos || []; }
+  if (S.vista !== 'amigos') return;
+  let h = base;
+  if (!S.amigos.length) {
+    h += `<div class="vacio"><div style="width:96px;height:96px;margin:0 auto 14px;border-radius:30px;background:var(--oro-bg);display:grid;place-items:center;color:var(--oro-tx)">${I.arroba.replace('<svg', '<svg width="48" height="48"')}</div><h2>Aún no hay nadie</h2><p>Cuando alguien confirme su parte de un décimo que compartís, aparecerá aquí y veréis vuestras cifras.</p></div>`;
+  } else {
+    h += `<div class="lista">${S.amigos.map(a => `<button class="card decimo" data-amigo="${a.id}">
+      <span class="avatar" style="width:46px;height:46px;font-size:17px">${a.avatar ? `<img src="${esc(a.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(a.nombre))}</span>
+      <span class="info"><span class="t" style="font-weight:700;font-size:17px;display:block">${esc(a.nombre)}</span><span class="det">${a.juntos} ${a.juntos === 1 ? 'décimo' : 'décimos'} juntos · desde ${a.primero}</span></span>
+      <span class="der" style="color:var(--tx3);width:18px">${I.chev.replace('<svg', '<svg style="transform:rotate(-90deg)"')}</span></button>`).join('')}</div>`;
+  }
+  h += nav(s && s.abierto);
+  pintar(h);
+  enlazarNav();
+  $$('[data-amigo]').forEach(b => b.onclick = () => { vibra(); amigo(b.dataset.amigo); });
+}
+
+async function amigo(id) {
+  let r;
+  try { r = await Net.call('nd_amigo', { p_amigo: id, p_anio: S.anio }); } catch (e) { return toast(errTxt(e)); }
+  const a = r.amigo, yo_ = r.yo, el_ = r.amiga, j = r.juntos, me = yo();
+  const nom = a.nombre.split(' ')[0];
+  const av = (p, n) => `<span class="avatar" style="width:64px;height:64px;font-size:24px">${p && p.avatar ? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(n))}</span>`;
+  const term = v => v === null || v === undefined ? '—' : String(v);
+  const fila = (k, x, y, mas = true) => {
+    const nx = Number(x), ny = Number(y), comp = mas && Number.isFinite(nx) && Number.isFinite(ny) && nx !== ny;
+    return `<div class="vs"><b class="num ${comp && nx > ny ? 'gana' : ''}">${esc(x ?? '—')}</b><span>${k}</span><b class="num ${comp && ny > nx ? 'gana' : ''}">${esc(y ?? '—')}</b></div>`;
+  };
+  let curioso = '';
+  if (yo_.terminacion !== null && yo_.terminacion === el_.terminacion) curioso = `Los dos sois del ${yo_.terminacion}.`;
+  else if (j.repetido) curioso = `Habéis repetido el ${pad(j.repetido.numero)} ${j.repetido.veces} veces.`;
+  else if (j.guarda_yo !== j.guarda_amiga) curioso = j.guarda_yo > j.guarda_amiga ? 'Casi siempre guardas tú los décimos.' : `Casi siempre los guarda ${esc(nom)}.`;
+  const el = hoja(`<div class="hoja-top"><span></span><button class="icobtn" data-cerrar>${I.x}</button></div>
+    <div class="pareja">${av(me, me.nombre)}<span class="at">${logo(false, 34)}</span>${av(a, a.nombre)}</div>
+    <h2 style="text-align:center;margin-bottom:2px">Tú y ${esc(nom)}</h2>
+    <p class="muted" style="text-align:center;margin:0 0 18px">${j.total} ${j.total === 1 ? 'décimo' : 'décimos'} juntos${j.anios > 1 ? ` en ${j.anios} años` : ''} · desde ${j.desde}</p>
+    ${curioso ? `<div class="banda oro" style="justify-content:center"><b>${curioso}</b></div>` : ''}
+    <div class="card cara">
+      <div class="vs cab"><span>Tú</span><span></span><span>${esc(nom)}</span></div>
+      ${fila(`Décimos en ${r.anio}`, yo_.decimos_anio, el_.decimos_anio)}
+      ${fila('Terminación favorita', term(yo_.terminacion), term(el_.terminacion), false)}
+      ${fila('Décimos jugados', yo_.decimos_total, el_.decimos_total)}
+      ${fila('Años jugando', yo_.anios, el_.anios)}
+      ${fila('Con premio', yo_.premiados, el_.premiados)}
+      ${fila('Décimos guardados', yo_.custodio, el_.custodio)}
+    </div>
+    <div class="lbl">Juntos</div>
+    <div class="tuparte">
+      <div class="card"><div class="k">En ${r.anio}</div><div class="v num">${j.anio}</div><div class="small muted">${j.anio === 1 ? 'décimo' : 'décimos'}</div></div>
+      <div class="card"><div class="k">Vuestra terminación</div><div class="v num">${term(j.terminacion)}</div><div class="small muted">la que más repetís</div></div>
+      <div class="card"><div class="k">Con premio</div><div class="v num ${j.premiados ? 'oro' : ''}">${j.premiados}</div><div class="small muted">${j.premiados ? fmtEur(j.premio) + ' entre todos' : 'de momento'}</div></div>
+      <div class="card"><div class="k">Quién los guarda</div><div class="v num" style="font-size:18px;margin-top:6px">Tú ${j.guarda_yo} · ${esc(nom)} ${j.guarda_amiga}</div></div>
+    </div>
+    ${j.ultimos.length ? `<div class="lbl">Vuestros décimos</div><div class="chips">${j.ultimos.map(x => `<button data-d="${x.id}" class="num ${x.premio_billete ? 'on' : ''}" style="${x.premio_billete ? 'background:var(--oro);color:#111015' : ''}">${pad(x.numero)} <span class="muted" style="font-weight:500">· ${x.anio}</span></button>`).join('')}</div>` : ''}
+    <p class="fuente">${esc(nom)} ve las mismas cifras. Solo se cuentan décimos, nunca lo que juega cada uno en los que no compartís.</p>`);
+  $$('[data-d]', el).forEach(b => b.onclick = () => { const d = S.data.decimos.find(x => x.id === b.dataset.d); if (d) { S.anio = d.anio; detalle(d.id); } });
+}
+
+/* ───────────── Hojas ───────────── */
+function hoja(html, cls = '', quieta = false) {
+  const habia = !!$('.hoja.on');
+  cerrarHoja(true);
+  const velo = document.createElement('div'); velo.className = 'velo';
+  const el = document.createElement('div'); el.className = 'hoja ' + cls; el.setAttribute('role', 'dialog');
+  el.innerHTML = `<div class="asa"></div>` + html;
+  document.body.append(velo, el);
+  if (quieta || habia) { el.style.transition = 'none'; velo.style.transition = 'none'; velo.classList.add('on'); el.classList.add('on'); requestAnimationFrame(() => { el.style.transition = ''; velo.style.transition = ''; }); }
+  else requestAnimationFrame(() => { velo.classList.add('on'); el.classList.add('on'); });
+  velo.onclick = () => cerrarHoja();
+  $$('[data-cerrar]', el).forEach(b => b.onclick = () => cerrarHoja());
+  // Deslizar hacia abajo desde el asa o la cabecera para cerrar.
+  let y0 = null;
+  el.addEventListener('touchstart', e => { if (el.scrollTop <= 0 && e.target.closest('.asa, .hoja-top, .hero')) y0 = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchmove', e => { if (y0 === null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) { el.style.transition = 'none'; el.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+  el.addEventListener('touchend', e => { if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null; el.style.transition = ''; el.style.transform = ''; if (dy > 110) cerrarHoja(); });
+  return el;
+}
+function cerrarHoja(ya) {
+  $$('.velo, .hoja').forEach(n => { if (ya) return n.remove(); n.classList.remove('on'); setTimeout(() => n.remove(), 420); });
+}
+function toast(txt, cls = '') {
+  const t = document.createElement('div'); t.className = 'toast ' + cls; t.textContent = txt;
+  document.body.append(t); requestAnimationFrame(() => t.classList.add('on'));
+  setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 500); }, 3200);
+}
+
+function temporadas() {
+  const el = hoja(`<div class="hoja-top"><h3>Temporada</h3><button class="icobtn" data-cerrar>${I.x}</button></div>
+    <div class="grupo">${S.data.sorteos.map(s => `<button class="fila" data-a="${s.anio}" style="width:100%;text-align:left"><span class="grow"><span class="t">Navidad ${s.anio}</span><span class="s" style="display:block">${decimosDe(s.anio).length} décimos · ${s.abierto ? 'abierta' : 'cerrada'}</span></span>${s.anio === S.anio ? `<span style="width:20px;color:var(--ok)">${I.ok}</span>` : ''}</button>`).join('')}</div>`);
+  $$('[data-a]', el).forEach(b => b.onclick = () => { S.anio = +b.dataset.a; cerrarHoja(); S.vista = 'decimos'; render(); programarRefresco(); });
+}
+
+/* ───────────── Detalle ───────────── */
+function reemplazar(nd) { const i = S.data.decimos.findIndex(x => x.id === nd.id); if (i >= 0) S.data.decimos[i] = nd; }
+async function detalle(id, scroll) {
+  const d = S.data.decimos.find(x => x.id === id);
+  if (!d) return;
+  const s = sorteo(d.anio);
+  const pr = premioDe(d);
+  const p = miParte(d);
+  const cust = d.participantes.find(x => x.es_custodio);
+  const vivos = d.participantes.filter(x => x.estado !== 'rechazado');
+  const quedan = dias(S.data.hoy, s.fecha_caducidad);
+  let h = `<div class="hoja-top"><span></span><button class="icobtn" data-cerrar>${I.x}</button></div>
+  <div class="hero"><div class="n num">${pad(d.numero)}</div>
+    <div class="meta">${FORMATOS[d.formato]} · Navidad ${d.anio}${d.serie ? ` · serie ${d.serie}` : ''}${d.fraccion ? ` · fracción ${d.fraccion}` : ''}</div>
+    ${pr ? `<div class="premio-hero"><span class="k">${esc(pr.titulo)}</span><span class="v num">${fmtEur(pr.alDecimo)}</span><span class="k" style="text-transform:none;letter-spacing:0;font-weight:600">al décimo</span></div>`
+      : s.estado >= 2 ? `<div class="sinpremio">Sin premio</div>` : ''}
+  </div>`;
+  if (p) {
+    const mio = pr && pr.mio;
+    h += `<div class="tuparte">
+      <div class="card"><div class="k">Juegas</div><div class="v num">${cent(p.importe_cent)}</div><div class="small muted">${pct(p.importe_cent, s.precio_decimo_cent)} del décimo</div></div>
+      <div class="card"><div class="k">${mio ? 'Te llevas' : 'Si toca el Gordo'}</div><div class="v num ${mio ? 'oro' : ''}">${fmtEur((mio || Premios.parte(Premios.POR_BILLETE.gordo, p.importe_cent, s.precio_decimo_cent)).neto)}</div><div class="small muted">${mio ? (mio.impuesto > 0 ? `neto · ${fmtEur(mio.bruto)} − ${fmtEur(mio.impuesto)} de gravamen` : 'neto, sin gravamen') : 'neto, tras el gravamen'}</div></div>
+    </div>`;
+  }
+  if (pr) {
+    const des = Premios.desglose(d.numero, d.premio_billete, s.resumen);
+    if (des.cuadra && des.partes.length > 1) h += `<div class="lbl">Desglose del premio</div><div class="grupo desglose">${des.partes.map(x => `<div class="fila"><span class="grow">${x.nombre}</span><span class="num">${fmtEur(x.billete / 10)}</span></div>`).join('')}</div>`;
+    if (!d.cobrado_at && quedan >= 0) h += `<div class="banda ${quedan <= 7 ? 'oro' : ''}" style="margin-top:14px"><span class="ico">${I.reloj}</span><span><b>${quedan === 0 ? 'Hoy es el último día para cobrarlo' : `Quedan ${quedan} ${quedan === 1 ? 'día' : 'días'} para cobrarlo`}</b><span class="muted">Hasta el ${fecha(s.fecha_caducidad)} · ${pr.alDecimo >= 2000 ? 'en un banco colaborador' : 'en cualquier administración'}</span></span></div>`;
+    h += `<div class="grupo" style="margin-top:14px"><label class="fila"><span class="grow"><span class="t">Ya está cobrado</span>${d.cobrado_at ? `<span class="s" style="display:block">El ${fecha(d.cobrado_at)}</span>` : ''}</span><span class="toggle"><input type="checkbox" id="cobrado" ${d.cobrado_at ? 'checked' : ''}><span></span></span></label></div>`;
+  }
+  h += `<div class="lbl">Juegan<span class="muted">${cent(vivos.reduce((t, x) => t + x.importe_cent, 0))} de ${cent(d.jugado_cent)}</span></div>
+  <div class="grupo">${vivos.map(x => {
+    const e = x.estado === 'aceptado' ? `<span class="estado-p ok">${I.ok} Confirmado</span>` : `<span class="estado-p pend">Pendiente</span>`;
+    const parte = pr && x.importe_cent ? Premios.parte(d.premio_billete, x.importe_cent, s.precio_decimo_cent) : null;
+    return `<div class="fila"><span class="avatar sm">${x.avatar ? `<img src="${esc(x.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(x.nombre))}</span>
+      <span class="grow"><span class="t">${esc(x.nombre)}${x.es_yo ? ' <span class="muted">(tú)</span>' : ''}</span><span class="s" style="display:block">${x.importe_cent ? `${cent(x.importe_cent)} · ${pct(x.importe_cent, s.precio_decimo_cent)}` : 'No juega'}${x.es_custodio ? ' · lo guarda' : ''}${parte ? ` · ${fmtEur(parte.neto)} netos` : ''}</span></span>${e}</div>`;
+  }).join('')}
+  ${cust ? `<div class="compromiso"><b>${esc(cust.nombre)}</b> guarda el décimo físico y se compromete a no perderlo y a ir con el resto de titulares a cobrarlo, identificándose todos como beneficiarios.${cust.compromiso_at ? ` <span class="estado-p ok" style="display:inline">Aceptado el ${fechaHora(cust.compromiso_at)}.</span>` : ' <span class="estado-p pend" style="display:inline">Pendiente de que lo acepte.</span>'}</div>` : ''}
+  </div>`;
+  const datos = [['Lo compró', d.comprado_por], [d.formato === 'participacion' ? 'Entidad' : 'Administración', d.administracion], [d.formato === 'electronico' ? 'Localizador' : d.formato === 'participacion' ? 'Nº de participación' : 'Código', d.codigo], ['Apuntado por', d.mio ? 'Tú' : d.creador]].filter(x => x[1]);
+  h += `<div class="lbl">Datos</div><div class="grupo">${datos.map(([k, v]) => `<div class="fila"><span class="grow"><span class="s" style="display:block">${k}</span><span>${esc(v)}</span></span></div>`).join('')}</div>`;
+  if (d.foto_path) h += `<div class="lbl">Foto</div><button class="foto" id="verfoto"><span class="spin"></span></button>`;
+  h += `<div class="lbl">Comentarios<span class="muted">los ven todos los que juegan</span></div>
+  <div class="grupo" id="coments">${(d.comentarios || []).map(c => `<div class="fila coment"><span class="avatar xs" style="border:0">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(c.autor))}</span>
+    <span class="grow"><span class="s" style="display:block"><b style="color:var(--tx)">${esc(c.es_mio ? 'Tú' : c.autor)}</b> · ${fechaHora(c.creado_at)}</span><span class="texto">${esc(c.texto)}</span></span>${c.es_mio ? `<button class="quitar" data-bc="${c.id}" aria-label="Borrar">${I.x}</button>` : ''}</div>`).join('')}
+    <div class="fila"><textarea class="campo grow" id="coment" rows="1" maxlength="1000" placeholder="Apunta lo que quieras…"></textarea><button class="icobtn" id="enviar" aria-label="Enviar" style="background:var(--btn);color:var(--btn-tx)">${I.enviar}</button></div></div>`;
+  h += `<div class="btns">
+    ${d.mio && d.participantes.some(x => !x.es_yo && x.estado === 'pendiente') ? `<button class="btn" id="invitar">${I.arroba} Invitar a ${esc(nombres(d.participantes.filter(x => !x.es_yo && x.estado === 'pendiente').map(x => x.nombre)))}</button>` : ''}
+    <button class="btn sec" id="constancia">${I.compartir} Compartir constancia</button>
+    ${d.mio ? `<button class="btn sec" id="editar">Editar</button><button class="btn peligro" id="borrar">Borrar décimo</button>` : `<button class="btn peligro" id="salir">Salir de este décimo</button>`}
+  </div>
+  <p class="fuente">Apuntado el ${fechaHora(d.creado_at)}${d.actualizado_at && d.actualizado_at !== d.creado_at ? ` · cambiado el ${fechaHora(d.actualizado_at)}` : ''}</p>`;
+  const el = hoja(h, '', scroll !== undefined);
+  if (scroll) el.scrollTop = scroll;
+  if (d.foto_path) Net.urlFoto(d.foto_path).then(u => { const b = $('#verfoto', el); if (b && u) { b.innerHTML = `<img src="${esc(u)}" alt="Foto del décimo">`; b.onclick = () => window.open(u, '_blank'); } });
+  const ta = $('#coment', el);
+  ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; };
+  $('#enviar', el).onclick = async () => {
+    const t = ta.value.trim(); if (!t) return;
+    try { const nd = await Net.call('nd_comentar', { p_decimo: d.id, p_texto: t }); vibra(); reemplazar(nd); const y = el.scrollTop; detalle(d.id, y); } catch (e) { toast(errTxt(e)); }
+  };
+  $$('[data-bc]', el).forEach(b => b.onclick = async () => {
+    if (!confirm('¿Borrar tu comentario?')) return;
+    try { await Net.call('nd_comentario_borrar', { p_id: +b.dataset.bc }); d.comentarios = d.comentarios.filter(c => c.id !== +b.dataset.bc); const y = el.scrollTop; detalle(d.id, y); } catch (e) { toast(errTxt(e)); }
+  });
+  $('#cobrado', el) && ($('#cobrado', el).onchange = async e => { try { await Net.call('nd_decimo_cobrado', { p_id: d.id, p_cobrado: e.target.checked }); vibra(); await cargar(); detalle(d.id); } catch (er) { toast(errTxt(er)); } });
+  $('#invitar', el) && ($('#invitar', el).onclick = () => invitar(d.id));
+  $('#constancia', el).onclick = () => compartirTexto(constancia(d), `Décimo ${pad(d.numero)}`);
+  $('#editar', el) && ($('#editar', el).onclick = () => editor(d));
+  $('#borrar', el) && ($('#borrar', el).onclick = () => borrar(d));
+  $('#salir', el) && ($('#salir', el).onclick = async () => { if (!confirm(`¿Salir del décimo ${pad(d.numero)}? Dejarás de verlo y de recibir avisos.`)) return; try { await Net.call('nd_decimo_salir', { p_id: d.id }); cerrarHoja(); cargar(); } catch (er) { toast(errTxt(er)); } });
+}
+
+function constancia(d) {
+  const s = sorteo(d.anio);
+  const l = [`Nuestro décimo · Lotería de Navidad ${d.anio}`, `Número ${pad(d.numero)}${d.serie ? ` · serie ${d.serie}` : ''}${d.fraccion ? ` · fracción ${d.fraccion}` : ''} · ${FORMATOS[d.formato]}${d.formato === 'participacion' ? ` de ${cent(d.jugado_cent)}` : ''}`];
+  if (d.comprado_por) l.push(`Lo compró: ${d.comprado_por}${d.administracion ? ` (${d.administracion})` : ''}`);
+  else if (d.administracion) l.push(`${d.formato === 'participacion' ? 'Entidad' : 'Administración'}: ${d.administracion}`);
+  if (d.codigo) l.push(`Código: ${d.codigo}`);
+  const c = d.participantes.find(x => x.es_custodio);
+  if (c) l.push(`Lo guarda: ${c.nombre}, que se compromete a no perderlo y a ir con el resto de titulares a cobrarlo, identificándose todos como beneficiarios${c.compromiso_at ? ` (aceptado el ${fechaHora(c.compromiso_at)})` : ' (pendiente de aceptar)'}.`);
+  l.push('', 'Titulares:');
+  d.participantes.filter(x => x.estado !== 'rechazado').forEach(x => l.push(`· ${x.nombre}: ${cent(x.importe_cent)} (${pct(x.importe_cent, s.precio_decimo_cent)})${x.estado === 'aceptado' ? ` · confirmado el ${fechaHora(x.aceptado_at)}` : ' · pendiente de confirmar'}`));
+  if (d.premio_billete) l.push('', `Premio: ${fmtEur(d.premio_billete / 10)} al décimo`);
+  l.push('', `Apuntado el ${fechaHora(d.creado_at)}.`);
+  return l.join('\n');
+}
+
+async function compartirTexto(texto, titulo) {
+  if (navigator.share) { try { await navigator.share({ title: titulo, text: texto }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(texto); toast('Copiado'); } catch (e) { toast('No se ha podido copiar'); }
+}
+
+function borrar(d) {
+  const el = hoja(`<div class="hoja-top"><h3>Borrar décimo</h3><button class="icobtn" data-cerrar>${I.x}</button></div>
+    <p class="muted" style="margin-top:0">Se borrará para todos los que juegan, con su constancia. No se puede deshacer.</p>
+    <div class="grupo"><div class="field"><label>Escribe ${pad(d.numero)} para confirmar</label><input class="campo num" id="conf" inputmode="numeric" autocomplete="off"></div></div>
+    <div class="btns"><button class="btn" style="background:var(--bad);color:#fff" id="si" disabled>Borrar para siempre</button><button class="btn sec" data-cerrar>Cancelar</button></div>`);
+  $$('[data-cerrar]', el).forEach(b => b.onclick = () => detalle(d.id));
+  $('#conf', el).oninput = e => { $('#si', el).disabled = e.target.value.trim() !== pad(d.numero); };
+  $('#si', el).onclick = async () => {
+    try { if (d.foto_path) Net.borrarFoto(d.foto_path).catch(() => {}); await Net.call('nd_decimo_borrar', { p_id: d.id }); cerrarHoja(); toast('Décimo borrado'); cargar(); } catch (e) { toast(errTxt(e)); }
+  };
+}
+
+/* ───────────── Invitar ───────────── */
+function enlace(token) { return location.origin + location.pathname + '#i=' + token; }
+function mensaje(d, x) {
+  const s = sorteo(d.anio);
+  const c = d.participantes.find(y => y.es_custodio);
+  return `Hola ${x.nombre.split(' ')[0]}, te he apuntado en el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: juegas ${cent(x.importe_cent)} (${pct(x.importe_cent, s.precio_decimo_cent)}).${c ? ` Lo guarda ${c.es_yo ? 'yo' : c.nombre}.` : ''}\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
+}
+function invitar(id) {
+  const d = S.data.decimos.find(x => x.id === id);
+  const otros = d.participantes.filter(x => !x.es_yo);
+  const el = hoja(`<div class="hoja-top"><h3>Invitar</h3><button class="icobtn" data-cerrar>${I.x}</button></div>
+    <h2 class="num" style="text-align:center;font-size:40px">${pad(d.numero)}</h2>
+    <p class="muted" style="text-align:center;margin-top:0">Cada persona recibe su enlace. Al entrar con Google confirma su parte y el décimo aparece en su cuenta.</p>
+    ${otros.map(x => `<div class="lbl">${esc(x.nombre)}<span class="muted">${x.estado === 'aceptado' ? 'Confirmado' : x.estado === 'rechazado' ? 'Lo rechazó' : cent(x.importe_cent)}</span></div>
+      ${x.estado === 'aceptado' ? '' : `<div class="compartir" data-p="${x.id}">
+        <button data-c="share"><span class="c">${I.compartir}</span>Compartir</button>
+        <a data-c="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(mensaje(d, x))}"><span class="c">${I.chat}</span>WhatsApp</a>
+        <a data-c="mail" href="mailto:${encodeURIComponent(x.email || '')}?subject=${encodeURIComponent(`Tu parte del décimo ${pad(d.numero)}`)}&body=${encodeURIComponent(mensaje(d, x))}"><span class="c">${I.mail}</span>Correo</a>
+        <button data-c="copy"><span class="c">${I.copiar}</span>Copiar</button></div>`}`).join('')}
+    <p class="aviso-txt">${otros.some(x => x.email) ? 'Si pusiste su correo, al entrar con esa cuenta de Google verá la invitación aunque no abra el enlace.' : 'Si añades su correo, al entrar con esa cuenta de Google verá la invitación aunque no abra el enlace.'}</p>
+    <div class="btns"><button class="btn sec" data-cerrar>Listo</button></div>`);
+  $$('.compartir', el).forEach(box => {
+    const x = otros.find(y => y.id === box.dataset.p);
+    $('[data-c=share]', box).onclick = () => compartirTexto(mensaje(d, x), 'Nuestro décimo');
+    $('[data-c=copy]', box).onclick = async () => { try { await navigator.clipboard.writeText(mensaje(d, x)); toast('Mensaje copiado'); } catch (e) { toast('No se ha podido copiar'); } };
+  });
+}
+
+/* ───────────── Responder a una invitación ───────────── */
+async function invitacion(token) {
+  let inv;
+  try { inv = await Net.call('nd_invitacion_ver', { p_token: token }); } catch (e) { return toast(errTxt(e)); }
+  const d = inv.decimo;
+  const x = d.participantes.find(y => y.id === inv.participante_id);
+  const s = sorteo(d.anio) || { precio_decimo_cent: 2000 };
+  const c = d.participantes.find(y => y.es_custodio);
+  const otros = d.participantes.filter(y => y.id !== x.id && y.estado !== 'rechazado');
+  let pie;
+  if (inv.es_mia || inv.ya_miembro) pie = `<p class="muted" style="text-align:center">Ya participas en este décimo.</p><button class="btn sec" data-cerrar>Cerrar</button>`;
+  else if (inv.ocupada) pie = `<p class="muted" style="text-align:center">${ERRORES.invitacion_ocupada}</p><button class="btn sec" data-cerrar>Cerrar</button>`;
+  else pie = `<button class="btn oro" id="si">${I.ok} Confirmo mi parte</button><button class="btn sec" id="no">No es mío</button>`;
+  const el = hoja(`<div class="hoja-top"><span class="small muted">${esc(d.creador || 'Alguien')} te ha incluido</span><button class="icobtn" data-cerrar>${I.x}</button></div>
+    <div class="hero"><div class="n num">${pad(d.numero)}</div><div class="meta">${FORMATOS[d.formato]} · Navidad ${d.anio}</div></div>
+    <div class="tuparte"><div class="card"><div class="k">${esc(x.nombre)}, juegas</div><div class="v num">${cent(x.importe_cent)}</div><div class="small muted">${pct(x.importe_cent, s.precio_decimo_cent)} del décimo</div></div>
+    <div class="card"><div class="k">Si toca el Gordo</div><div class="v num">${fmtEur(Premios.parte(Premios.POR_BILLETE.gordo, x.importe_cent, s.precio_decimo_cent).neto)}</div><div class="small muted">netos para ti</div></div></div>
+    ${otros.length ? `<div class="lbl">Con</div><div class="grupo">${otros.map(y => `<div class="fila"><span class="avatar sm">${esc(inicial(y.nombre))}</span><span class="grow"><span class="t">${esc(y.nombre)}</span><span class="s" style="display:block">${y.importe_cent ? cent(y.importe_cent) : 'No juega'}${y.es_custodio ? ' · lo guarda' : ''}</span></span></div>`).join('')}</div>` : ''}
+    ${c ? `<p class="aviso-txt">${c.id === x.id ? '<b>Tú guardas el décimo físico.</b> Al confirmar te comprometes a no perderlo y a ir con el resto de titulares a cobrarlo, identificándoos todos como beneficiarios.' : `${esc(c.nombre)} guarda el décimo físico y se compromete a ir con el resto de titulares a cobrarlo.`}</p>` : ''}
+    <p class="aviso-txt">Al confirmar queda constancia, con fecha y hora, de que juegas esta parte. Te avisaremos si toca.</p>
+    <div class="btns">${pie}</div>`);
+  const resp = async ok => {
+    try { await Net.call('nd_invitacion_responder', { p_token: token, p_acepto: ok }); vibra(); cerrarHoja(); toast(ok ? 'Participación confirmada' : 'Invitación rechazada', ok ? 'oro' : ''); await cargar(); }
+    catch (e) { toast(errTxt(e)); }
+  };
+  $('#si', el) && ($('#si', el).onclick = () => resp(true));
+  $('#no', el) && ($('#no', el).onclick = () => resp(false));
+}
+
+/* ───────────── Editor ───────────── */
+let E = null;
+function editor(d) {
+  const me = yo();
+  const s = sorteo(d ? d.anio : S.anio);
+  E = d ? {
+    id: d.id, anio: d.anio, numero: pad(d.numero), formato: d.formato, jugado_cent: d.jugado_cent, serie: d.serie || '', fraccion: d.fraccion || '',
+    administracion: d.administracion || '', codigo: d.codigo || '', comprado_por: d.comprado_por || '', foto_path: d.foto_path, fotoBlob: null, fotoUrl: null,
+    parts: d.participantes.filter(x => x.estado !== 'rechazado' || !x.es_yo).map(x => ({ id: x.id, nombre: x.nombre, email: x.email || '', importe_cent: x.importe_cent, es_custodio: x.es_custodio, es_yo: x.es_yo, estado: x.estado })),
+    mas: !!(d.serie || d.fraccion || d.administracion || d.codigo || d.foto_path),
+  } : {
+    id: null, anio: s.anio, numero: '', formato: 'fisico', jugado_cent: s.precio_decimo_cent, serie: '', fraccion: '', administracion: '', codigo: '', comprado_por: me.nombre, foto_path: null, fotoBlob: null, fotoUrl: null,
+    parts: [{ id: null, nombre: me.nombre, email: me.email, importe_cent: s.precio_decimo_cent, es_custodio: true, es_yo: true, estado: 'aceptado' }],
+    mas: false,
+  };
+  const el = hoja(`<div class="hoja-top"><button class="lnk" data-cerrar>Cancelar</button><h3>${d ? 'Editar décimo' : 'Nuevo décimo'}</h3><button class="lnk" id="guardar" style="color:var(--tx)">Guardar</button></div><div id="ed"></div>`, 'full');
+  pintarEditor(el);
+  $('#guardar', el).onclick = () => guardar(el);
+  if (!d) setTimeout(() => $('#numero', el) && $('#numero', el).focus(), 450);
+}
+
+function pintarEditor(el) {
+  const s = sorteo(E.anio);
+  const precio = s.precio_decimo_cent;
+  const suma = E.parts.reduce((t, x) => t + (x.importe_cent || 0), 0);
+  const fisico = E.formato !== 'electronico';
+  const iguales = repartoIgual();
+  const usados = new Set(E.parts.map(x => x.nombre.toLowerCase()));
+  const sugerencias = (S.data.contactos || []).filter(c => !usados.has(c.nombre.toLowerCase())).slice(0, 12);
+  const repetido = E.numero.length === 5 ? decimosDe(E.anio).filter(x => pad(x.numero) === E.numero && x.id !== E.id).length : 0;
+  const scroll = el.scrollTop;
+  const compradores = [...new Set([yo().nombre, ...E.parts.map(x => x.nombre)])].filter(Boolean);
+  $('#ed', el).innerHTML = `
+    <input class="numero-in num" id="numero" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="00000" value="${esc(E.numero)}" autocomplete="off" aria-label="Número">
+    <div class="ayuda" id="ayuda">${E.numero.length < 5 ? 'Las 5 cifras del número' : repetido ? `Ya tienes ${repetido === 1 ? 'otro décimo' : repetido + ' décimos'} de este número` : 'Navidad ' + E.anio}</div>
+    <div class="seg" id="formato">${Object.entries({ fisico: 'Físico', electronico: 'Online', participacion: 'Participación' }).map(([k, v]) => `<button data-f="${k}" class="${E.formato === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+    ${E.formato === 'participacion' ? `<div class="grupo" style="margin-top:12px"><div class="field"><label>Importe jugado al número (sin el donativo)</label><div style="display:flex;align-items:center;gap:6px"><input class="campo num" id="jugado" inputmode="decimal" value="${(E.jugado_cent / 100).toString().replace('.', ',')}"><span class="muted">€ de ${cent(precio)}</span></div></div></div>` : ''}
+
+    <div class="lbl">¿Quién juega?<span class="muted">${E.formato === 'participacion' ? cent(E.jugado_cent) + ' en total' : 'el décimo vale ' + cent(precio)}</span></div>
+    <div class="grupo" id="parts">
+      ${E.parts.map((x, i) => `<div class="fila" data-i="${i}">
+        <span class="avatar sm">${esc(inicial(x.nombre))}</span>
+        <span class="grow">${x.es_yo ? `<span class="t">${esc(x.nombre)} <span class="muted">(tú)</span></span>` : `<input class="campo" data-k="nombre" value="${esc(x.nombre)}" placeholder="Nombre" style="font-weight:600"><input class="campo small" data-k="email" type="email" value="${esc(x.email)}" placeholder="Su correo (opcional)" autocapitalize="off">`}
+          ${x.estado === 'aceptado' && !x.es_yo ? '<span class="estado-p ok small">Confirmado · si cambias su parte tendrá que volver a confirmarla</span>' : ''}</span>
+        <span class="importe"><input data-k="importe" inputmode="decimal" value="${x.importe_cent ? (x.importe_cent / 100).toString().replace('.', ',') : ''}" placeholder="0"><span class="muted">€</span></span>
+        <button class="quitar" data-q="${i}" aria-label="Quitar">${I.x}</button>
+      </div>`).join('')}
+      <div class="fila"><span class="avatar sm" style="background:transparent;border:1.5px dashed var(--tx3);color:var(--tx2)">${I.mas.replace('<svg', '<svg width="16" height="16"')}</span><input class="campo grow" id="nuevo-p" placeholder="Añadir persona" autocomplete="off" enterkeyhint="done"></div>
+      ${sugerencias.length ? `<div class="sugerencias">${sugerencias.map(c => `<button data-s="${esc(c.nombre)}" data-e="${esc(c.email || '')}">${esc(c.nombre)}</button>`).join('')}</div>` : ''}
+      <div class="reparto ${suma > E.jugado_cent ? 'mal' : ''}"><span>${suma > E.jugado_cent ? `Os pasáis ${cent(suma - E.jugado_cent)}` : suma < E.jugado_cent ? `Sin repartir: ${cent(E.jugado_cent - suma)}` : 'Todo repartido'}</span>${E.parts.length > 1 && !iguales ? '<button class="lnk" id="iguales" style="padding:0;color:var(--tx)">A partes iguales</button>' : ''}</div>
+    </div>
+
+    ${fisico ? `<div class="lbl">¿Quién lo guarda?<span class="muted">el responsable de no perderlo</span></div>
+    <div class="chips" id="custodio">${E.parts.map((x, i) => `<button data-c="${i}" class="${x.es_custodio ? 'on' : ''}">${esc(x.es_yo ? 'Yo' : x.nombre || 'Sin nombre')}</button>`).join('')}</div>
+    ${E.parts.some(x => x.es_custodio) && E.parts.length > 1 ? `<p class="aviso-txt">Quien lo guarda se compromete a ir con el resto de titulares a cobrarlo, identificándose todos como beneficiarios.</p>` : ''}` : ''}
+
+    <div class="lbl">¿Quién lo compró?</div>
+    <div class="chips" id="comprador">${compradores.map(n => `<button data-n="${esc(n)}" class="${E.comprado_por === n ? 'on' : ''}">${esc(n === yo().nombre ? 'Yo' : n)}</button>`).join('')}<button data-n="__otro" class="${E.comprado_por && !compradores.includes(E.comprado_por) ? 'on' : ''}">${E.comprado_por && !compradores.includes(E.comprado_por) ? esc(E.comprado_por) : 'Otra persona'}</button></div>
+
+    <button class="mas ${E.mas ? 'abierto' : ''}" id="mas"><span>Más datos del décimo</span>${I.chev}</button>
+    ${E.mas ? `<div class="grupo">
+      <div class="dos"><div class="field"><label>Serie</label><input class="campo num" data-c="serie" inputmode="numeric" value="${esc(E.serie)}" placeholder="—"></div><div class="field"><label>Fracción</label><input class="campo num" data-c="fraccion" inputmode="numeric" value="${esc(E.fraccion)}" placeholder="1-10"></div></div>
+      <div class="field"><label>${E.formato === 'participacion' ? 'Entidad (peña, asociación…)' : 'Administración'}</label><input class="campo" data-c="administracion" value="${esc(E.administracion)}" placeholder="${E.formato === 'participacion' ? 'Peña El Bombo' : 'Nº 5 de Madrid, Doña Manolita…'}"></div>
+      <div class="field"><label>${E.formato === 'electronico' ? 'Localizador' : E.formato === 'participacion' ? 'Nº de participación' : 'Código del décimo'}</label><input class="campo num" data-c="codigo" value="${esc(E.codigo)}" placeholder="—"></div>
+    </div>
+    <div class="lbl">Foto del décimo<span class="muted">sirve de prueba</span></div>
+    <label class="foto" id="fotobox">${E.fotoUrl || E.foto_path ? `<img id="fotoimg" alt="">` : `<span style="display:flex;align-items:center;gap:8px">${I.foto.replace('<svg', '<svg width="22" height="22"')} Añadir foto</span>`}<input type="file" accept="image/*" id="fotoin" hidden></label>
+    ${E.fotoUrl || E.foto_path ? '<button class="btn peligro" id="quitafoto">Quitar foto</button>' : ''}` : ''}
+    <div style="height:40px"></div>`;
+  el.scrollTop = scroll;
+  const ed = $('#ed', el);
+  const num = $('#numero', ed);
+  num.oninput = () => { num.value = num.value.replace(/\D/g, '').slice(0, 5); E.numero = num.value; if (E.numero.length === 5 || E.numero.length === 4) pintarEditor(el), (E.numero.length === 4 && $('#numero', el).focus()); };
+  $$('#formato button', ed).forEach(b => b.onclick = () => {
+    E.formato = b.dataset.f; vibra();
+    if (E.formato === 'electronico') E.parts.forEach(x => x.es_custodio = false);
+    else if (!E.parts.some(x => x.es_custodio)) (E.parts.find(x => x.es_yo) || E.parts[0]).es_custodio = true;
+    if (E.formato !== 'participacion') { const viejo = E.jugado_cent; E.jugado_cent = precio; if (viejo !== precio) repartir(); }
+    pintarEditor(el);
+  });
+  $('#jugado', ed) && ($('#jugado', ed).onchange = e => { const v = Math.round(parseFloat(e.target.value.replace(',', '.')) * 100); if (v > 0 && v <= precio) { E.jugado_cent = v; repartir(); } pintarEditor(el); });
+  $$('#parts [data-i]', ed).forEach(row => {
+    const x = E.parts[+row.dataset.i];
+    $$('input', row).forEach(inp => {
+      inp.oninput = () => { if (inp.dataset.k === 'nombre') x.nombre = inp.value; if (inp.dataset.k === 'email') x.email = inp.value.trim(); if (inp.dataset.k === 'importe') x.importe_cent = Math.max(0, Math.round((parseFloat(inp.value.replace(',', '.')) || 0) * 100)); };
+      inp.onchange = () => pintarEditor(el);
+    });
+  });
+  $$('[data-q]', ed).forEach(b => b.onclick = () => { const x = E.parts.splice(+b.dataset.q, 1)[0]; if (x.es_custodio && E.parts[0] && E.formato !== 'electronico') E.parts[0].es_custodio = true; if (E.parts.length) repartirSiIguales(); pintarEditor(el); });
+  const np = $('#nuevo-p', ed);
+  const anadir = (nombre, email = '') => { np.value = ''; nombre = nombre.trim(); if (!nombre) return; if (E.parts.some(x => x.nombre.trim().toLowerCase() === nombre.toLowerCase())) return toast(`${nombre} ya está en el décimo`); const eran = repartoIgual(); E.parts.push({ id: null, nombre, email, importe_cent: 0, es_custodio: false, es_yo: false, estado: 'pendiente' }); if (eran || E.parts.length === 1) repartir(); vibra(); pintarEditor(el); setTimeout(() => $('#nuevo-p', el).focus(), 30); };
+  np.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); anadir(np.value); } };
+  np.onchange = () => anadir(np.value);
+  $$('[data-s]', ed).forEach(b => b.onclick = () => anadir(b.dataset.s, b.dataset.e));
+  $('#iguales', ed) && ($('#iguales', ed).onclick = () => { repartir(); vibra(); pintarEditor(el); });
+  $$('#custodio button', ed).forEach(b => b.onclick = () => { E.parts.forEach((x, i) => x.es_custodio = i === +b.dataset.c); vibra(); pintarEditor(el); });
+  $$('#comprador button', ed).forEach(b => b.onclick = () => {
+    if (b.dataset.n === '__otro') { const n = prompt('¿Quién lo compró?', E.comprado_por && !compradores.includes(E.comprado_por) ? E.comprado_por : ''); if (n && n.trim()) E.comprado_por = n.trim(); }
+    else E.comprado_por = E.comprado_por === b.dataset.n ? '' : b.dataset.n;
+    vibra(); pintarEditor(el);
+  });
+  $('#mas', ed).onclick = () => { E.mas = !E.mas; pintarEditor(el); };
+  $$('[data-c]', ed).forEach(inp => { if (inp.tagName === 'INPUT' || inp.tagName === 'TEXTAREA') inp.oninput = () => { E[inp.dataset.c] = inp.value; }; });
+  const fi = $('#fotoin', ed);
+  if (fi) {
+    fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { E.fotoBlob = await reducir(f); E.fotoUrl = URL.createObjectURL(E.fotoBlob); pintarEditor(el); } catch (e) { toast('No se ha podido leer la foto'); } };
+    const img = $('#fotoimg', ed);
+    if (img) { if (E.fotoUrl) img.src = E.fotoUrl; else Net.urlFoto(E.foto_path).then(u => { if (u) img.src = u; }); }
+  }
+  $('#quitafoto', ed) && ($('#quitafoto', ed).onclick = () => { E.fotoBlob = null; E.fotoUrl = null; E.quitarFoto = E.foto_path; E.foto_path = null; pintarEditor(el); });
+  $('#guardar', el).disabled = !(E.numero.length === 5 && E.parts.length && suma <= E.jugado_cent && E.parts.every(x => x.nombre.trim()));
+  $('#guardar', el).style.opacity = $('#guardar', el).disabled ? .35 : 1;
+}
+
+// Reparto a partes iguales en céntimos; el resto va a los primeros.
+function repartir() {
+  const n = E.parts.length; if (!n) return;
+  const base = Math.floor(E.jugado_cent / n), resto = E.jugado_cent - base * n;
+  E.parts.forEach((x, i) => x.importe_cent = base + (i < resto ? 1 : 0));
+}
+function repartirSiIguales() { repartir(); }
+// ¿Está repartido a partes iguales? (con el céntimo suelto que sobra al dividir)
+function repartoIgual() { if (!E.parts.length) return false; const v = E.parts.map(x => x.importe_cent || 0); return Math.max(...v) - Math.min(...v) <= 1 && v.reduce((a, b) => a + b, 0) === E.jugado_cent; }
+
+async function reducir(file, max = 1600) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+
+async function guardar(el) {
+  const btn = $('#guardar', el);
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  const p = {
+    id: E.id, anio: E.anio, numero: +E.numero, formato: E.formato, jugado_cent: E.jugado_cent,
+    serie: E.serie ? +E.serie : '', fraccion: E.fraccion ? +E.fraccion : '', administracion: E.administracion, codigo: E.codigo, comprado_por: E.comprado_por,
+    participantes: E.parts.map(x => ({ id: x.id, nombre: x.nombre.trim(), email: x.email, importe_cent: x.importe_cent, es_custodio: E.formato !== 'electronico' && x.es_custodio, es_yo: x.es_yo })),
+  };
+  if (E.quitarFoto) p.foto_path = '';
+  try {
+    let d = await Net.call('nd_decimo_guardar', { p });
+    if (E.quitarFoto) Net.borrarFoto(E.quitarFoto).catch(() => {});
+    if (E.fotoBlob) {
+      try { const path = await Net.subirFoto(d.id, E.fotoBlob); d = await Net.call('nd_decimo_guardar', { p: { ...p, id: d.id, foto_path: path, participantes: d.participantes.map(x => ({ id: x.id, nombre: x.nombre, email: x.email, importe_cent: x.importe_cent, es_custodio: x.es_custodio, es_yo: x.es_yo })) } }); }
+      catch (e) { toast('El décimo se ha guardado, pero no la foto'); }
+    }
+    vibra();
+    const nuevo = !E.id;
+    E = null;
+    cerrarHoja();
+    await cargar();
+    const pend = d.participantes.filter(x => !x.es_yo && x.estado === 'pendiente');
+    if (pend.length && (nuevo || pend.some(x => !x.aceptado_at))) setTimeout(() => invitar(d.id), 380);
+    else toast(nuevo ? 'Décimo apuntado' : 'Cambios guardados');
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Guardar';
+    toast(errTxt(e));
+  }
+}
+
+/* ───────────── Ajustes ───────────── */
+function aplicarTema() {
+  const t = localStorage.getItem('nd_tema') || 'sistema';
+  if (t === 'sistema') document.documentElement.removeAttribute('data-tema'); else document.documentElement.dataset.tema = t;
+  const oscuro = t === 'oscuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
+  $('meta[name=theme-color]').content = oscuro ? '#0C0B0F' : '#F4F3EF';
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);
+
+const pushPosible = () => typeof VAPID_PUBLIC === 'string' && VAPID_PUBLIC.length > 20 && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function pedirAvisos() {
+  if (localStorage.getItem('nd_avisos_no')) return false;
+  if (pushPosible()) return Notification.permission === 'default';
+  return esIOS() && !instalada() && typeof VAPID_PUBLIC === 'string' && VAPID_PUBLIC.length > 20;
+}
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function activarAvisos() {
+  if (!pushPosible()) {
+    if (esIOS() && !instalada()) return hoja(`<div class="hoja-top"><h3>Avisos en iPhone</h3><button class="icobtn" data-cerrar>${I.x}</button></div><p>Para recibir avisos en iPhone, añade la app a la pantalla de inicio:</p><ol class="muted" style="line-height:1.8"><li>Pulsa <b>Compartir</b> en Safari.</li><li>Elige <b>Añadir a pantalla de inicio</b>.</li><li>Abre la app desde el icono y activa los avisos.</li></ol><div class="btns"><button class="btn sec" data-cerrar>Entendido</button></div>`);
+    return toast('Este navegador no admite avisos');
+  }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { localStorage.setItem('nd_avisos_no', '1'); render(); return toast('Sin permiso para avisos'); }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
+    await Net.call('nd_push_guardar', { p_sub: sub.toJSON() });
+    localStorage.setItem('nd_avisos', '1');
+    toast('Avisos activados', 'oro'); render();
+  } catch (e) { toast('No se han podido activar los avisos'); }
+}
+async function desactivarAvisos() {
+  try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await Net.call('nd_push_borrar', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {}
+  localStorage.removeItem('nd_avisos');
+}
+
+function ajustes() {
+  const me = yo();
+  const t = localStorage.getItem('nd_tema') || 'sistema';
+  const avisos = pushPosible() && Notification.permission === 'granted' && localStorage.getItem('nd_avisos');
+  const el = hoja(`<div class="hoja-top"><h3>Ajustes</h3><button class="icobtn" data-cerrar>${I.x}</button></div>
+    <div style="display:flex;align-items:center;gap:14px;margin:8px 4px 4px"><span class="avatar" style="width:56px;height:56px;font-size:20px">${me.avatar ? `<img src="${esc(me.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(me.nombre))}</span><div><div style="font-weight:700;font-size:18px">${esc(me.nombre)}</div><div class="muted small">${esc(me.email || '')}</div></div></div>
+    <div class="lbl">Tu nombre<span class="muted">así te ven los demás</span></div>
+    <div class="grupo"><div class="field"><input class="campo" id="nombre" value="${esc(me.nombre)}" maxlength="60"></div></div>
+    <div class="lbl">Aspecto</div>
+    <div class="seg" id="tema">${[['sistema', 'Sistema'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([k, v]) => `<button data-t="${k}" class="${t === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <div class="lbl">Avisos</div>
+    <div class="grupo"><label class="fila"><span class="grow"><span class="t">Premios y plazos</span><span class="s" style="display:block">Si tu décimo tiene premio y antes de que caduque</span></span><span class="toggle"><input type="checkbox" id="push" ${avisos ? 'checked' : ''}><span></span></span></label>
+    ${avisos ? '<button class="fila lnk" id="prueba" style="width:100%;text-align:left;color:var(--tx)">Enviar un aviso de prueba</button>' : ''}</div>
+    <div class="btns"><button class="btn sec" id="salir">Cerrar sesión</button></div>
+    <p class="fuente">Los resultados se comprueban solos con la lista de RTVE, con unos minutos de retraso, durante el sorteo. Antes de cobrar, compruébalo en loteriasyapuestas.es.<br>El plazo para cobrar es de 3 meses desde el día siguiente al sorteo.</p>`);
+  $('#nombre', el).onchange = async e => { try { await Net.call('nd_perfil_nombre', { p_nombre: e.target.value }); S.data.me.nombre = e.target.value.trim(); render(); toast('Nombre guardado'); } catch (er) { toast(errTxt(er)); } };
+  $$('#tema button', el).forEach(b => b.onclick = () => { localStorage.setItem('nd_tema', b.dataset.t); aplicarTema(); $$('#tema button', el).forEach(x => x.classList.toggle('on', x === b)); vibra(); });
+  $('#push', el).onchange = async e => { if (e.target.checked) { localStorage.removeItem('nd_avisos_no'); await activarAvisos(); } else { await desactivarAvisos(); toast('Avisos desactivados'); } ajustes(); };
+  $('#prueba', el) && ($('#prueba', el).onclick = async () => { try { const r = await Net.pushPrueba(); toast(r && r.enviados ? 'Aviso enviado' : 'No hay ningún dispositivo suscrito'); } catch (e) { toast('No se ha podido enviar'); } });
+  $('#salir', el).onclick = async () => { await desactivarAvisos(); await Net.signOut(); location.reload(); };
+}
+
+/* ───────────── Celebración ───────────── */
+function celebrar() {
+  const visto = JSON.parse(localStorage.getItem('nd_vistos') || '{}');
+  const nuevos = S.data.decimos.filter(d => d.premio_billete && d.premio_billete > (visto[d.id] || 0));
+  if (!nuevos.length) return;
+  nuevos.forEach(d => visto[d.id] = d.premio_billete);
+  localStorage.setItem('nd_vistos', JSON.stringify(visto));
+  const top = nuevos.sort((a, b) => b.premio_billete - a.premio_billete)[0];
+  const pr = premioDe(top);
+  toast(`¡El ${pad(top.numero)} tiene premio! ${pr.mio ? 'Te llevas ' + fmtEur(pr.mio.neto) : fmtEur(pr.alDecimo) + ' al décimo'}`, 'oro');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('div'); c.className = 'confeti';
+  const col = ['#FFD75E', '#F2A900', '#FFFFFF', '#3DD68C', '#FF8A5B'];
+  for (let i = 0; i < 70; i++) { const p = document.createElement('i'); p.style.left = Math.random() * 100 + '%'; p.style.background = col[i % col.length]; p.style.animationDelay = Math.random() * .6 + 's'; p.style.transform = `rotate(${Math.random() * 360}deg)`; c.append(p); }
+  document.body.append(c); setTimeout(() => c.remove(), 3600);
+}
+
+boot();
