@@ -873,19 +873,20 @@ function resultadosCada(anio) {
     const dest = destinatariosDe(anio);
     const nom = p => nombres(p.miembros.map(m => m.nombre));
     $('#rc', el).innerHTML = `
-    <p class="muted" style="margin-top:0">Cada persona que metiste en tus décimos de ${anio}, aunque no lo haya confirmado: sus décimos, lo que le corresponde y lo que se lleva tras el gravamen. Si dos cobran y reparten juntos, júntalos en un solo mensaje.</p>
-    ${juntando ? `<div class="banda oro"><span class="ico">${I.ok}</span><span class="grow"><b>Elige a quién juntar</b><span class="muted">${juntando.size} ${juntando.size === 1 ? 'elegido' : 'elegidos'}</span></span></div>
-      <div class="grupo">${dest.filter(p => p.miembros.length === 1).map(p => `<label class="fila"><span class="toggle" style="width:44px"><input type="checkbox" data-j="${esc(p.k)}" ${juntando.has(p.k) ? 'checked' : ''}><span></span></span><span class="grow"><span class="t">${esc(nom(p))}</span></span></label>`).join('')}</div>
-      <div class="btns"><button class="btn oro" id="juntar-ok" ${juntando.size > 1 ? '' : 'disabled'}>Juntar ${juntando.size > 1 ? juntando.size : ''}</button><button class="btn sec" id="juntar-no">Cancelar</button></div>`
-    : `${dest.map((p, i) => `<div class="lbl">${esc(nom(p))}<span class="muted ${p.neto ? 'oro' : ''}">${p.premiados ? `${p.miembros.length > 1 ? 'se llevan' : 'se lleva'} ${fmtEur(p.neto)}` : p.jugado ? 'sin premio' : 'lo guarda'}</span></div>
-      <div class="small muted" style="margin:-4px 0 4px 4px">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}: ${p.items.map(({ d }) => pad(d.numero)).join(', ')}${p.jugado ? ` · ${p.miembros.length > 1 ? 'jugaron' : 'jugó'} ${cent(p.jugado)}` : ''}${p.items.some(({ xs }) => xs.some(x => x.estado === 'pendiente')) ? ' · sin confirmar' : ''}${p.miembros.length > 1 ? ` · <button class="lnk" data-sep="${i}" style="display:inline;padding:0;margin:0;font-size:inherit;color:var(--oro-tx)">Separar</button>` : ''}</div>
+    ${juntando ? `<p class="muted" style="margin-top:0">Marca a las personas que cobran y se reparten el premio juntas (por ejemplo, tus padres). Les llegará un solo mensaje con lo de todos.</p>
+      <div class="btns" style="margin-top:0"><button class="btn oro" id="juntar-ok" ${juntando.size > 1 ? '' : 'disabled'}>${juntando.size > 1 ? `Juntar a ${juntando.size === 2 ? 'los dos' : `estas ${juntando.size}`}` : 'Marca al menos a dos'}</button><button class="btn sec" id="juntar-no">Cancelar</button></div>
+      <div class="grupo">${dest.filter(p => p.miembros.length === 1).map(p => `<label class="fila"><span class="toggle" style="width:44px"><input type="checkbox" data-j="${esc(p.k)}" ${juntando.has(p.k) ? 'checked' : ''}><span></span></span><span class="grow"><span class="t">${esc(nom(p))}</span><span class="s" style="display:block">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}${p.premiados ? ` · se lleva ${fmtEur(p.neto)}` : ''}</span></span></label>`).join('')}</div>`
+    : `<p class="muted" style="margin-top:0">Cada persona que metiste en tus décimos de ${anio}, aunque no lo haya confirmado: sus décimos, lo que le corresponde y lo que se lleva tras el gravamen.</p>
+    ${dest.filter(p => p.miembros.length === 1).length > 1 ? `<button class="banda oro" id="juntar" style="width:100%;text-align:left"><span class="ico">${I.gente}</span><span class="grow"><b>Juntar a varias personas en un mensaje</b><span class="muted">Por ejemplo, tus padres si cobran y se reparten el premio: les llega un solo mensaje con lo de los dos</span></span></button>` : ''}
+    ${dest.map((p, i) => `<div class="lbl">${esc(nom(p))}<span class="muted ${p.neto ? 'oro' : ''}">${p.premiados ? `${p.miembros.length > 1 ? 'se llevan' : 'se lleva'} ${fmtEur(p.neto)}` : p.jugado ? 'sin premio' : 'lo guarda'}</span></div>
+      <div class="small muted" style="margin:-4px 0 4px 4px">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}: ${p.items.map(({ d }) => pad(d.numero)).join(', ')}${p.jugado ? ` · ${p.miembros.length > 1 ? 'jugaron' : 'jugó'} ${cent(p.jugado)}` : ''}${p.items.some(({ xs }) => xs.some(x => x.estado === 'pendiente')) ? ' · sin confirmar' : ''} · <button class="lnk" ${p.miembros.length > 1 ? `data-sep="${i}"` : `data-jcon="${i}"`} style="display:inline;padding:0;margin:0;font-size:inherit;color:var(--oro-tx);font-weight:700">${p.miembros.length > 1 ? 'Separar' : 'Juntar con…'}</button></div>
       <details class="previa"><summary>Ver mensaje</summary><pre>${esc(mensajeResultados(p, s))}</pre></details>
       <div class="compartir" data-r="${i}">
         <button data-c="share"><span class="c">${I.compartir}</span>Compartir</button>
         <a data-c="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(mensajeResultados(p, s))}"><span class="c">${I.chat}</span>WhatsApp</a>
         <a data-c="mail" href="mailto:${encodeURIComponent(p.miembros.map(m => m.email).filter(Boolean).join(','))}?subject=${encodeURIComponent(`${p.miembros.length > 1 ? 'Vuestros' : 'Tus'} resultados de la Lotería de Navidad ${anio}`)}&body=${encodeURIComponent(mensajeResultados(p, s))}"><span class="c">${I.mail}</span>Correo</a>
         <button data-c="copy"><span class="c">${I.copiar}</span>Copiar</button></div>`).join('')}
-    <div class="btns">${dest.filter(p => p.miembros.length === 1).length > 1 ? `<button class="btn sec" id="juntar">Juntar personas en un mensaje</button>` : ''}<button class="btn sec" data-cerrar>Listo</button></div>`}`;
+    <div class="btns"><button class="btn sec" data-cerrar>Listo</button></div>`}`;
     $$('[data-cerrar]', $('#rc', el)).forEach(b => b.onclick = () => cerrarHoja());
     $$('.compartir[data-r]', el).forEach(box => {
       const t = mensajeResultados(dest[+box.dataset.r], s);
@@ -896,15 +897,17 @@ function resultadosCada(anio) {
       const ks = dest[+b.dataset.sep].miembros.flatMap(m => [m.k, ...(m.alias || []), ...[...m.nombres].map(n => 'n:' + n)]);
       guardarGrupos(gruposGuardados().filter(g => !g.some(k => ks.includes(k)))); vibra(); pinta();
     });
-    $('#juntar', el) && ($('#juntar', el).onclick = () => { juntando = new Set(); pinta(); });
-    $('#juntar-no', el) && ($('#juntar-no', el).onclick = () => { juntando = null; pinta(); });
+    const empezar = ks => { vibra(); juntando = new Set(ks); pinta(); el.scrollTop = 0; };
+    $('#juntar', el) && ($('#juntar', el).onclick = () => empezar([]));
+    $$('[data-jcon]', el).forEach(b => b.onclick = () => empezar([dest[+b.dataset.jcon].k]));
+    $('#juntar-no', el) && ($('#juntar-no', el).onclick = () => { juntando = null; pinta(); el.scrollTop = 0; });
     $$('[data-j]', el).forEach(c => c.onchange = () => { c.checked ? juntando.add(c.dataset.j) : juntando.delete(c.dataset.j); pinta(); });
     $('#juntar-ok', el) && ($('#juntar-ok', el).onclick = () => {
       // Se guarda cada persona por su clave y por sus nombres, para reconocerla aunque luego cambie (p. ej. al aceptar con su cuenta).
       const miembros = [...juntando].map(k => dest.find(p => p.k === k)).filter(Boolean).map(p => p.miembros[0]);
       const nuevo = miembros.flatMap(m => [m.k, ...(m.alias || []), ...[...m.nombres].map(n => 'n:' + n)]);
       guardarGrupos(gruposGuardados().filter(g => !g.some(k => nuevo.includes(k))).concat([[...new Set(nuevo)]]));
-      juntando = null; vibra(); pinta(); toast('Juntados en un solo mensaje', 'oro');
+      juntando = null; vibra(); pinta(); el.scrollTop = 0; toast('Juntados en un solo mensaje', 'oro');
     });
   };
   pinta();
