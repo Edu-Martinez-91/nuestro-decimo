@@ -82,6 +82,59 @@ const cors = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+// Fuente principal durante el sorteo: las páginas de RTVE (resumen + 20 tramos de 5.000
+// números), leídas directamente cada minuto. El espejo se actualiza a mano o cada 5-25
+// minutos; queda de respaldo si RTVE falla o trae menos números.
+const RTVE = "https://www.rtve.es/loterias/loteria-navidad/";
+const UA = "Mozilla/5.0 (compatible; NuestroDecimo/1.0)";
+const textoDe = (h: string) => h.replace(/<[^>]*>/g, " ").replace(/&#13;|&nbsp;/g, " ").trim();
+
+async function rtveGet(url: string) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html", "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`RTVE ${r.status}`);
+  return await r.text();
+}
+
+async function leerRTVE(anio: number) {
+  const min = Math.floor(Date.now() / 60_000);
+  const html = await rtveGet(`${RTVE}?minute=${min}`);
+  const i = html.indexOf(`id="viewLoteria${anio}"`);
+  if (i < 0) throw new Error("RTVE sin resumen del año");
+  const ol = html.slice(i, html.indexOf("</ol>", i));
+  const resumen: Record<string, number> = { timestamp: Math.floor(Date.now() / 1000), status: 1, year: anio };
+  for (let k = 1; k <= 13; k++) resumen[`numero${k}`] = -1;
+  const grupos: [string, number[]][] = [["p1", [1]], ["p2", [2]], ["p3", [3]], ["p4", [4, 5]], ["p5", [6, 7, 8, 9, 10, 11, 12, 13]]];
+  for (const [cls, keys] of grupos) {
+    const a = ol.indexOf(`<li class="${cls}"`);
+    if (a < 0) continue;
+    const sig = ol.slice(a + 5).search(/<li class="p\d"/);
+    const trozo = sig < 0 ? ol.slice(a) : ol.slice(a, a + 5 + sig);
+    const vals = [...trozo.matchAll(/<span[^>]*>(.*?)<\/span>/gs)].map((m) => textoDe(m[1]).replace(/\./g, "")).filter((v) => /^\d{1,5}$/.test(v));
+    if (vals.length > keys.length) throw new Error(`RTVE ${cls}: demasiados números`);
+    vals.forEach((v, j) => { resumen[`numero${keys[j]}`] = Number(v); });
+  }
+  const urls = Array.from({ length: 20 }, (_, j) => `${RTVE}Loteria_${String(j * 5000).padStart(5, "0")}.shtml?minute=${min}`);
+  const paginas: string[] = [];
+  for (let j = 0; j < urls.length; j += 5) paginas.push(...await Promise.all(urls.slice(j, j + 5).map(rtveGet)));
+  const lista: Record<string, string> = { status: "1", year: String(anio) };
+  for (const pg of paginas) {
+    const t = pg.indexOf('id="millares"');
+    if (t < 0) throw new Error("RTVE sin tabla de números");
+    for (const tr of pg.slice(t).matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)) {
+      const n = /class="n"[^>]*>(.*?)<\/(?:td|span|div|strong|b)>/s.exec(tr[1]);
+      const e = /class="p"[^>]*>(.*?)<\/(?:td|span|div|strong|b)>/s.exec(tr[1]);
+      if (!n || !e) continue;
+      const num = textoDe(n[1]).replace(/\./g, ""), imp = textoDe(e[1]).replace(/&#x20AC;|€|\./g, "").trim();
+      if (!/^\d{1,5}$/.test(num) || !/^\d+$/.test(imp) || !(Number(imp) > 0)) continue;
+      const k = String(Number(num));
+      if (lista[k] && lista[k] !== imp) throw new Error(`RTVE: importes distintos para ${k}`);
+      lista[k] = imp;
+    }
+  }
+  return { resumen, lista };
+}
+const cuenta = (l: Record<string, string>) => Object.keys(l).filter((k) => /^\d{1,5}$/.test(k)).length;
+
 async function leer(nombre: string) {
   const r = await fetch(`${FUENTE}${nombre}?t=${Date.now()}`, { signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`${nombre}: HTTP ${r.status}`);
@@ -192,8 +245,21 @@ async function actualizar() {
   const salida: Record<string, unknown> = { anio, estado: st };
   let avisos: any[] = [];
   if (anio && st >= 1) {
-    const [resumen, lista] = await Promise.all([leer("LoteriaNavidadResumen.json"), leer("LoteriaNavidad.json")]);
-    const fallo = validar(anio, resumen, lista);
+    let [resumen, lista] = await Promise.all([leer("LoteriaNavidadResumen.json"), leer("LoteriaNavidad.json")]);
+    let fallo = validar(anio, resumen, lista);
+    salida.fuente = "espejo";
+    // RTVE directo si está bien y no trae menos números que el espejo ni que lo ya cargado.
+    if (st <= 2) {
+      try {
+        const r = await leerRTVE(anio);
+        const fR = validar(anio, r.resumen, r.lista);
+        const { count: yaHay } = await sb.from("nd_premios").select("numero", { count: "exact", head: true }).eq("anio", anio);
+        if (fR) salida.rtve = `descartado: ${fR}`;
+        else if (cuenta(r.lista) < (yaHay ?? 0)) salida.rtve = `descartado: ${cuenta(r.lista)} números, ya hay ${yaHay}`;
+        else if (!fallo && cuenta(r.lista) < cuenta(lista)) salida.rtve = `descartado: menos números que el espejo`;
+        else { resumen = r.resumen; lista = r.lista; fallo = null; salida.fuente = "rtve"; }
+      } catch (e) { salida.rtve = String(e); }
+    }
     const res: Record<string, number> = {};
     for (let k = 1; k <= 13; k++) res[`n${k}`] = Number(resumen?.[`numero${k}`] ?? 0);
     // Tablas: nunca hacia atrás; el primer recuento tras desplegar no avisa.
@@ -206,7 +272,8 @@ async function actualizar() {
       } catch (_) { /* sin recuento: los premios siguen */ }
     }
     const { data, error } = await sb.rpc("nd_cargar_premios", {
-      p_anio: anio, p_estado: st, p_resumen: fallo ? null : res, p_lista: fallo ? null : lista,
+      // Con las 1.807 bolas cantadas el sorteo ha terminado aunque el espejo no lo diga aún.
+      p_anio: anio, p_estado: typeof res.bolas === "number" && res.bolas >= BOLAS ? Math.max(st, 2) : st, p_resumen: fallo ? null : res, p_lista: fallo ? null : lista,
     });
     if (error) throw new Error(error.message);
     avisos = data ?? [];
