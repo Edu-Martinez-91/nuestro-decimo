@@ -865,10 +865,54 @@ function mensajeResultados(p, s) {
   return l.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+// Caja de una persona (o grupo): cabecera, sus décimos en filas, resumen y acciones discretas.
+function cajaPersona(p, i, s, abierta) {
+  const v = p.miembros.length > 1;
+  const nom = nombres(p.miembros.map(m => m.nombre));
+  const pend = p.items.some(({ xs }) => xs.some(x => x.estado === 'pendiente'));
+  const fila = ({ d, num }) => {
+    const pr = d.premio_billete;
+    const x = { reparto_num: num };
+    const r = pr ? (num ? Premios.parte(pr, fr(d, x)) : Premios.parte(pr, d.jugado_cent / precioDe(d))) : null;
+    const c = d.participantes.find(y => y.es_custodio);
+    const parte = num ? `${cent(jug(d, x))} · ${num >= denDe(d) ? (d.formato === 'participacion' ? 'entera' : 'décimo entero') : parteTxt(d, x).replace(/ del décimo| de la participación/, '')}` : 'No juega · lo guarda';
+    const guarda = c && num ? `guarda ${c.es_yo ? 'tú' : esc(pila(c.nombre))}` : '';
+    return `<div class="rc-dec ${r ? 'premio' : ''}"><span class="n num">${pad(d.numero)}</span>
+      <span class="grow"><span class="p">${parte}</span>${r || guarda ? `<span class="t">${[r ? esc(Premios.titulo(d.numero, pr, s.resumen)) + (d.cobrado_at ? ' · cobrado' : '') : '', guarda].filter(Boolean).join(' · ')}</span>` : ''}</span>
+      <span class="der">${r ? `<b class="num">${fmtEur(r.neto)}</b>${!num ? '<span class="t">para sus titulares</span>' : r.impuesto > 0 ? `<span class="t">de ${fmtEur(r.bruto)}</span>` : ''}` : '<span class="sin">Sin premio</span>'}</span></div>`;
+  };
+  const con = p.items.filter(it => it.d.premio_billete), sin = p.items.filter(it => !it.d.premio_billete);
+  const visibles = con.length ? con : sin.slice(0, 3), resto = con.length ? sin : sin.slice(3);
+  return `<div class="rc card ${abierta ? 'abierta' : ''}" data-r="${i}">
+    <button class="rc-top" data-abrir="${esc(p.k)}" aria-expanded="${abierta ? 'true' : 'false'}">
+      <span class="pila-av">${p.miembros.slice(0, 3).map(m => `<span class="avatar sm">${esc(inicial(m.nombre))}</span>`).join('')}</span>
+      <span class="grow"><span class="nom">${esc(nom)}</span><span class="meta">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}${pend ? ' · <span class="pend">sin confirmar</span>' : ''}</span></span>
+      <span class="der">${p.premiados ? `<b class="num oro">${fmtEur(p.neto)}</b><span class="meta">${v ? 'se llevan' : 'se lleva'}</span>` : `<span class="meta">${p.jugado ? 'sin premio' : 'lo guarda'}</span>`}</span>
+      <span class="chev">${I.chev}</span>
+    </button>
+    <div class="rc-cuerpo" ${abierta ? '' : 'hidden'}>
+    ${p.premiados ? `<div class="rc-cifras"><div><span class="k">${v ? 'Jugaron' : 'Jugó'}</span><b class="num">${cent(p.jugado)}</b></div><div><span class="k">Premio</span><b class="num">${fmtEur(p.bruto)}</b></div><div><span class="k">Gravamen</span><b class="num">${p.impuesto > 0 ? '−' + fmtEur(p.impuesto) : '0 €'}</b></div></div>` : ''}
+    <div class="rc-lista">${visibles.map(fila).join('')}
+      ${resto.length ? `<details class="rc-mas"><summary>${con.length ? `${resto.length} ${resto.length === 1 ? 'décimo' : 'décimos'} sin premio` : `${resto.length} ${resto.length === 1 ? 'décimo más' : 'décimos más'}`}</summary>${resto.map(fila).join('')}</details>` : ''}</div>
+    <div class="rc-acc">
+      <a class="ic" data-c="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(mensajeResultados(p, s))}" aria-label="WhatsApp">${I.chat}</a>
+      <a class="ic" data-c="mail" href="mailto:${encodeURIComponent(p.miembros.map(m => m.email).filter(Boolean).join(','))}?subject=${encodeURIComponent(`${v ? 'Vuestros' : 'Tus'} resultados de la Lotería de Navidad ${s.anio}`)}&body=${encodeURIComponent(mensajeResultados(p, s))}" aria-label="Correo">${I.mail}</a>
+      <button class="ic" data-c="share" aria-label="Compartir">${I.compartir}</button>
+      <button class="ic" data-c="copy" aria-label="Copiar">${I.copiar}</button>
+      <span class="grow"></span>
+      <button class="chip" data-c="ver">Ver mensaje</button>
+      <button class="chip" ${v ? `data-sep="${i}"` : `data-jcon="${i}"`}>${v ? 'Separar' : 'Juntar'}</button>
+    </div>
+    <pre class="rc-msg" hidden>${esc(mensajeResultados(p, s))}</pre>
+    </div>
+  </div>`;
+}
+
 function resultadosCada(anio) {
   const s = sorteo(anio);
   const el = hoja(`<div class="hoja-top"><h3>Resultados para cada uno</h3><button class="icobtn" data-cerrar>${I.x}</button></div><div id="rc"></div>`, 'full');
   let juntando = null;
+  const abiertas = new Set();
   const pinta = () => {
     const dest = destinatariosDe(anio);
     const nom = p => nombres(p.miembros.map(m => m.nombre));
@@ -878,20 +922,20 @@ function resultadosCada(anio) {
       <div class="grupo">${dest.filter(p => p.miembros.length === 1).map(p => `<label class="fila"><span class="toggle" style="width:44px"><input type="checkbox" data-j="${esc(p.k)}" ${juntando.has(p.k) ? 'checked' : ''}><span></span></span><span class="grow"><span class="t">${esc(nom(p))}</span><span class="s" style="display:block">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}${p.premiados ? ` · se lleva ${fmtEur(p.neto)}` : ''}</span></span></label>`).join('')}</div>`
     : `<p class="muted" style="margin-top:0">Cada persona que metiste en tus décimos de ${anio}, aunque no lo haya confirmado: sus décimos, lo que le corresponde y lo que se lleva tras el gravamen.</p>
     ${dest.filter(p => p.miembros.length === 1).length > 1 ? `<button class="banda oro" id="juntar" style="width:100%;text-align:left"><span class="ico">${I.gente}</span><span class="grow"><b>Juntar a varias personas en un mensaje</b><span class="muted">Por ejemplo, tus padres si cobran y se reparten el premio: les llega un solo mensaje con lo de los dos</span></span></button>` : ''}
-    ${dest.map((p, i) => `<div class="lbl">${esc(nom(p))}<span class="muted ${p.neto ? 'oro' : ''}">${p.premiados ? `${p.miembros.length > 1 ? 'se llevan' : 'se lleva'} ${fmtEur(p.neto)}` : p.jugado ? 'sin premio' : 'lo guarda'}</span></div>
-      <div class="small muted" style="margin:-4px 0 4px 4px">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}: ${p.items.map(({ d }) => pad(d.numero)).join(', ')}${p.jugado ? ` · ${p.miembros.length > 1 ? 'jugaron' : 'jugó'} ${cent(p.jugado)}` : ''}${p.items.some(({ xs }) => xs.some(x => x.estado === 'pendiente')) ? ' · sin confirmar' : ''} · <button class="lnk" ${p.miembros.length > 1 ? `data-sep="${i}"` : `data-jcon="${i}"`} style="display:inline;padding:0;margin:0;font-size:inherit;color:var(--oro-tx);font-weight:700">${p.miembros.length > 1 ? 'Separar' : 'Juntar con…'}</button></div>
-      <details class="previa"><summary>Ver mensaje</summary><pre>${esc(mensajeResultados(p, s))}</pre></details>
-      <div class="compartir" data-r="${i}">
-        <button data-c="share"><span class="c">${I.compartir}</span>Compartir</button>
-        <a data-c="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(mensajeResultados(p, s))}"><span class="c">${I.chat}</span>WhatsApp</a>
-        <a data-c="mail" href="mailto:${encodeURIComponent(p.miembros.map(m => m.email).filter(Boolean).join(','))}?subject=${encodeURIComponent(`${p.miembros.length > 1 ? 'Vuestros' : 'Tus'} resultados de la Lotería de Navidad ${anio}`)}&body=${encodeURIComponent(mensajeResultados(p, s))}"><span class="c">${I.mail}</span>Correo</a>
-        <button data-c="copy"><span class="c">${I.copiar}</span>Copiar</button></div>`).join('')}
+    ${dest.length > 1 ? `<p class="muted small" style="margin:14px 4px 0">Toca a cada persona para ver sus décimos y mandarle su mensaje.</p>` : ''}
+    ${dest.map((p, i) => cajaPersona(p, i, s, abiertas.has(p.k) || dest.length === 1)).join('')}
     <div class="btns"><button class="btn sec" data-cerrar>Listo</button></div>`}`;
     $$('[data-cerrar]', $('#rc', el)).forEach(b => b.onclick = () => cerrarHoja());
-    $$('.compartir[data-r]', el).forEach(box => {
+    $$('[data-abrir]', el).forEach(b => b.onclick = () => {
+      const box = b.closest('.rc'), cuerpo = $('.rc-cuerpo', box), abrir = cuerpo.hidden;
+      cuerpo.hidden = !abrir; box.classList.toggle('abierta', abrir); b.setAttribute('aria-expanded', abrir);
+      abrir ? abiertas.add(b.dataset.abrir) : abiertas.delete(b.dataset.abrir); vibra();
+    });
+    $$('.rc[data-r]', el).forEach(box => {
       const t = mensajeResultados(dest[+box.dataset.r], s);
       $('[data-c=share]', box).onclick = () => compartirTexto(t, `Navidad ${anio}`);
       $('[data-c=copy]', box).onclick = async () => { try { await navigator.clipboard.writeText(t); toast('Mensaje copiado'); } catch (e) { toast('No se ha podido copiar'); } };
+      $('[data-c=ver]', box).onclick = e => { const m = $('.rc-msg', box); m.hidden = !m.hidden; e.currentTarget.classList.toggle('on', !m.hidden); e.currentTarget.textContent = m.hidden ? 'Ver mensaje' : 'Ocultar'; };
     });
     $$('[data-sep]', el).forEach(b => b.onclick = () => {
       const ks = dest[+b.dataset.sep].miembros.flatMap(m => [m.k, ...(m.alias || []), ...[...m.nombres].map(n => 'n:' + n)]);
