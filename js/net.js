@@ -72,6 +72,9 @@ const MockNet = (() => {
   const need = () => { const u = uid(); if (!u) throw new Error('sin_sesion'); return u; };
   const asegurar = (d, a) => { if (!d.sorteos[a]) d.sorteos[a] = { anio: a, fecha_sorteo: `${a}-12-22`, fecha_caducidad: caducidad(a), fecha_venta: ventaEst(a), venta_confirmada: false, precio_decimo_cent: 2000, estado: 0, resumen: null, actualizado_at: null }; };
   const miembro = (d, dec, u) => dec.creado_por === u || d.parts.some(p => p.decimo_id === dec.id && p.user_id === u && p.estado === 'aceptado');
+  // La persona detrás de un participante: su cuenta, el amigo invitado o la cuenta con ese correo.
+  const persona = (d, p) => p.user_id || p.invitado_id || (p.email && Object.keys(d.perfiles).find(k => (d.perfiles[k].email || '') === p.email)) || null;
+  const sonAmigos = (d, a, b) => !!a && !!b && a !== b && miembros(d).some(z => z.user_id === a && miembros(d).some(w => w.decimo_id === z.decimo_id && w.user_id === b));
   const json = (d, dec, u) => ({
     ...dec, mio: dec.creado_por === u,
     creador: (d.perfiles[dec.creado_por] || {}).nombre,
@@ -80,6 +83,7 @@ const MockNet = (() => {
       id: p.id, nombre: p.nombre, email: dec.creado_por === u || p.user_id === u ? p.email : null,
       importe_cent: p.importe_cent, reparto_num: p.reparto_num ?? p.importe_cent, es_custodio: p.es_custodio, estado: p.estado, aceptado_at: p.aceptado_at, compromiso_at: p.compromiso_at,
       es_yo: !!u && p.user_id === u, con_cuenta: !!p.user_id, amigo: !!p.invitado_id, avatar: null, token: dec.creado_por === u ? p.token : null,
+      clave: dec.creado_por === u ? (persona(d, p) || (p.email ? 'e:' + p.email.trim().toLowerCase() : null)) : null,
     })),
     comentarios: !u ? [] : d.coments.filter(c => c.decimo_id === dec.id).map(c => ({ id: c.id, texto: c.texto, creado_at: c.creado_at, es_mio: c.user_id === u, autor: (d.perfiles[c.user_id] || {}).nombre || 'Alguien', avatar: null })),
   });
@@ -106,7 +110,7 @@ const MockNet = (() => {
         decimos: mios.map(x => json(d, x, u)),
         amigos: [...new Set(miembros(d).filter(z => z.user_id === u).map(z => z.decimo_id))].flatMap(id => miembros(d).filter(z => z.decimo_id === id && z.user_id !== u).map(z => z.user_id)).filter((v, i, a) => a.indexOf(v) === i).map(id => ({ id, nombre: (d.perfiles[id] || {}).nombre || 'Sin nombre', avatar: null })),
         invitaciones: d.parts.filter(p => p.estado === 'pendiente' && (p.user_id === u || (!p.user_id && (p.invitado_id === u || (p.email || '') === email)))).filter(p => { const x = d.decimos.find(y => y.id === p.decimo_id); return x && x.creado_por !== u && !miembro(d, x, u); }).map(p => ({ token: p.token, reconfirmar: p.user_id === u, decimo: json(d, d.decimos.find(y => y.id === p.decimo_id), null) })),
-        contactos: [...new Map(d.parts.filter(p => p.user_id !== u && mios.some(x => x.id === p.decimo_id)).map(p => [p.nombre.toLowerCase(), { nombre: p.nombre, email: p.email }])).values()],
+        contactos: [...new Map(d.parts.filter(p => p.user_id !== u && mios.some(x => x.id === p.decimo_id)).map(p => [p.nombre.toLowerCase(), { nombre: p.nombre, email: p.email, amigo_id: sonAmigos(d, u, persona(d, p)) ? persona(d, p) : null }])).values()],
       };
     },
     nd_perfil_nombre({ p_nombre }) { const u = need(), d = load(); d.perfiles[u].nombre = p_nombre.trim().slice(0, 60); save(d); },
@@ -129,13 +133,13 @@ const MockNet = (() => {
       const keep = [];
       parts.forEach((x, i) => {
         let prev = x.id && d.parts.find(q => q.id === x.id && q.decimo_id === dec.id);
+        const am = x.amigo_id && !x.es_yo && sonAmigos(d, u, x.amigo_id) ? x.amigo_id : null;
         if (!prev) {
-          const am = x.amigo_id && !x.es_yo && miembros(d).some(z => z.user_id === u && miembros(d).some(w => w.decimo_id === z.decimo_id && w.user_id === x.amigo_id)) ? x.amigo_id : null;
           prev = { id: id(), invitado_id: am, decimo_id: dec.id, nombre: x.nombre.trim(), email: (x.email || '').trim().toLowerCase() || null, user_id: x.es_yo ? u : null, reparto_num: numDe(x), importe_cent: Math.floor(jugado * numDe(x) / den + 1e-6), es_custodio: !!x.es_custodio, estado: x.es_yo ? 'aceptado' : 'pendiente', token: id().replace(/-/g, ''), aceptado_at: x.es_yo ? now() : null, compromiso_at: x.es_yo && x.es_custodio ? now() : null, orden: i };
           d.parts.push(prev);
         } else {
           const cambia = prev.reparto_num * den !== numDe(x) * viejoDen || prev.es_custodio !== !!x.es_custodio;
-          prev.nombre = x.nombre.trim(); if (!prev.user_id) prev.email = (x.email || '').trim().toLowerCase() || null;
+          prev.nombre = x.nombre.trim(); if (!prev.user_id) { prev.email = (x.email || '').trim().toLowerCase() || null; prev.invitado_id = am || prev.invitado_id; }
           if (prev.user_id === u) { prev.estado = 'aceptado'; if (x.es_custodio && !prev.compromiso_at) prev.compromiso_at = now(); }
           else if (cambia && prev.estado === 'aceptado') { prev.estado = 'pendiente'; prev.aceptado_at = null; prev.compromiso_at = null; }
           if (!x.es_custodio) prev.compromiso_at = null;
@@ -144,6 +148,8 @@ const MockNet = (() => {
         keep.push(prev.id);
       });
       d.parts = d.parts.filter(q => q.decimo_id !== dec.id || keep.includes(q.id));
+      const ps = d.parts.filter(q => q.decimo_id === dec.id).map(q => persona(d, q)).filter(Boolean);
+      if (new Set(ps).size < ps.length) throw new Error('persona_repetida');
       save(d); return json(d, dec, u);
     },
     nd_decimo_borrar({ p_id }) { const u = need(), d = load(); const x = d.decimos.find(y => y.id === p_id); if (!x || x.creado_por !== u) throw new Error('solo_creador'); d.decimos = d.decimos.filter(y => y.id !== p_id); d.parts = d.parts.filter(q => q.decimo_id !== p_id); save(d); },
@@ -156,7 +162,7 @@ const MockNet = (() => {
     nd_invitacion_responder({ p_token, p_acepto }) {
       const u = need(), d = load(); const p = d.parts.find(q => q.token === p_token); if (!p) throw new Error('invitacion_no_existe');
       if (p.user_id && p.user_id !== u) throw new Error('invitacion_ocupada');
-      if (p_acepto) { if (d.parts.some(q => q.decimo_id === p.decimo_id && q.user_id === u && q.id !== p.id)) throw new Error('ya_participas'); Object.assign(p, { user_id: u, estado: 'aceptado', aceptado_at: now(), compromiso_at: p.es_custodio ? now() : null }); }
+      if (p_acepto) { if (d.parts.some(q => q.decimo_id === p.decimo_id && q.user_id === u && q.id !== p.id)) throw new Error('ya_participas'); Object.assign(p, { user_id: u, estado: 'aceptado', aceptado_at: now(), compromiso_at: p.es_custodio ? now() : null, email: p.email || ((d.perfiles[u] || {}).email || null) }); }
       else Object.assign(p, { user_id: null, estado: 'rechazado', aceptado_at: null, compromiso_at: null });
       save(d);
     },

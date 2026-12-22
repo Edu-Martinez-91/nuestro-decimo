@@ -210,6 +210,13 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- JSON de un décimo tal como lo ve p_user.
+-- La persona detrás de un participante: su cuenta, el amigo al que se invitó o la cuenta con ese correo.
+create or replace function public.nd_persona(p_user uuid, p_invitado uuid, p_email text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select coalesce(p_user, p_invitado,
+    (select pf.user_id from public.nd_perfiles pf where p_email is not null and pf.email = lower(trim(p_email)) limit 1))
+$$;
+
 create or replace function public.nd_decimo_json(p_id uuid, p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -228,7 +235,9 @@ language sql stable security definer set search_path = '' as $$
         'aceptado_at', p.aceptado_at, 'compromiso_at', p.compromiso_at,
         'es_yo', p.user_id = p_user, 'con_cuenta', p.user_id is not null, 'amigo', p.invitado_id is not null,
         'avatar', pf.avatar,
-        'token', case when d.creado_por = p_user then p.token end
+        'token', case when d.creado_por = p_user then p.token end,
+        -- Para agrupar a la misma persona entre décimos (solo lo ve quien lo apunta)
+        'clave', case when d.creado_por = p_user then coalesce(public.nd_persona(p.user_id, p.invitado_id, p.email)::text, 'e:' || nullif(lower(trim(p.email)), '')) end
       ) order by p.orden, p.creado_at)
       from public.nd_participantes p left join public.nd_perfiles pf on pf.user_id = p.user_id
       where p.decimo_id = d.id), '[]'::jsonb),
@@ -289,7 +298,10 @@ begin
       from (select distinct b.user_id from public.nd_miembros() a join public.nd_miembros() b on a.decimo_id = b.decimo_id
             where a.user_id = v_uid and b.user_id <> v_uid) a left join public.nd_perfiles pf on pf.user_id = a.user_id),
     'contactos', (select coalesce(jsonb_agg(c order by c ->> 'nombre'), '[]'::jsonb) from (
-        select distinct on (lower(p.nombre)) jsonb_build_object('nombre', p.nombre, 'email', p.email) c
+        -- Con el nombre que le diste; si ya es tu amigo, enlazado a su cuenta (sin duplicarlo).
+        select distinct on (lower(p.nombre)) jsonb_build_object('nombre', p.nombre, 'email', p.email,
+          'amigo_id', case when public.nd_son_amigos(v_uid, public.nd_persona(p.user_id, p.invitado_id, p.email))
+                           then public.nd_persona(p.user_id, p.invitado_id, p.email) end) c
         from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
         where public.nd_es_miembro(d.id, v_uid) and coalesce(p.user_id, '00000000-0000-0000-0000-000000000000') <> v_uid
         order by lower(p.nombre), p.email nulls last) x)
@@ -438,6 +450,13 @@ begin
   end loop;
 
   delete from public.nd_participantes where decimo_id = v_id and not (id = any(v_keep));
+
+  -- Una persona solo puede estar una vez en cada décimo, aunque se la haya apuntado con otro nombre.
+  if exists (select 1 from public.nd_participantes p where p.decimo_id = v_id
+             and public.nd_persona(p.user_id, p.invitado_id, p.email) is not null
+             group by public.nd_persona(p.user_id, p.invitado_id, p.email) having count(*) > 1) then
+    raise exception 'persona_repetida';
+  end if;
 
   -- El creador siempre queda como miembro aunque no juegue (puede apuntar un décimo para otros).
   return public.nd_decimo_json(v_id, v_uid);
@@ -780,6 +799,7 @@ revoke all on function public.nd_miembros() from public, anon, authenticated;
 revoke all on function public.nd_cifras(uuid, int) from public, anon, authenticated;
 revoke all on function public.nd_compro(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.nd_son_amigos(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.nd_persona(uuid, uuid, text) from public, anon, authenticated;
 revoke all on function public.nd_invitaciones_por_avisar(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.nd_es_creador(uuid, uuid) from public, anon;
 grant execute on function public.nd_es_miembro(uuid, uuid), public.nd_es_creador(uuid, uuid) to authenticated;  -- las usan las políticas del bucket

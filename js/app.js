@@ -14,6 +14,9 @@ const fechaHora = d => new Date(d).toLocaleString('es-ES', { day: '2-digit', mon
 const manana = d => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const dias = (de, a) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 86400000);
 const inicial = n => (String(n || '?').trim()[0] || '?').toUpperCase();
+// Nombre de pila, respetando los compuestos habituales («María Luisa», «Juan Carlos»).
+const SEGUNDOS = new Set('luisa jose josé carmen dolores teresa isabel pilar angeles ángeles jesus jesús antonio carlos manuel luis miguel maria maría elena victoria rosa cristina mar paz eugenia francisco javier ignacio angel ángel ramon ramón alberto andres andrés'.split(' '));
+const pila = n => { const t = String(n || '').trim().split(/\s+/); return t.length >= 3 && SEGUNDOS.has(t[1].toLowerCase()) ? t[0] + ' ' + t[1] : t[0]; };
 const nombres = arr => arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' y ' + arr[arr.length - 1];
 const FORMATOS = { fisico: 'Décimo físico', electronico: 'Décimo online', participacion: 'Participación' };
 const ERRORES = {
@@ -24,6 +27,7 @@ const ERRORES = {
   invitacion_no_existe: 'Esta invitación ya no existe. Puede que el décimo se haya borrado.',
   invitacion_ocupada: 'Otra cuenta ya ha confirmado esta participación.',
   ya_participas: 'Ya participas en este décimo con tu cuenta.',
+  persona_repetida: 'Esa persona ya está en este décimo (quizá con otro nombre).',
   solo_creador: 'Solo quien apuntó el décimo puede cambiarlo.',
   electronico_sin_custodio: 'Un décimo online no tiene custodio.',
   sin_sesion: 'Tu sesión ha caducado. Vuelve a entrar.',
@@ -228,6 +232,7 @@ function inicio() {
   h += mayores(s);
   h += botin(s, lista);
   h += cifrasTemporada(s, lista);
+  if (s.estado >= 2 && personasDe(s.anio).length) h += `<button class="banda" id="cada"><span class="ico">${I.compartir}</span><span class="grow"><b>Cuéntale a cada uno lo suyo</b><span class="muted">Manda a cada persona de tus décimos sus resultados y lo que se lleva</span></span></button>`;
   if (lista.length && s.abierto && pedirAvisos()) h += `<button class="banda" id="avisos"><span class="ico">${I.campana}</span><span><b>Activa los avisos</b><span class="muted">Te avisamos en cuanto salga un premio tuyo</span></span></button>`;
 
   if (!lista.length) {
@@ -244,6 +249,7 @@ function inicio() {
   $('#invs') && ($('#invs').onclick = () => invitacion(S.data.invitaciones[0].token));
   $('#avisos') && ($('#avisos').onclick = activarAvisos);
   $('#importar') && ($('#importar').onclick = importar);
+  $('#cada') && ($('#cada').onclick = () => { vibra(); resultadosCada(s.anio); });
   $$('.decimo').forEach(b => b.onclick = () => { vibra(); detalle(b.dataset.id); });
 }
 
@@ -389,7 +395,7 @@ async function vistaAmigos() {
   } else {
     h += `<div class="lista">${S.amigos.map(a => `<button class="card decimo" data-amigo="${a.id}">
       <span class="avatar" style="width:46px;height:46px;font-size:17px">${a.avatar ? `<img src="${esc(a.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(a.nombre))}</span>
-      <span class="info"><span class="t" style="font-weight:700;font-size:17px;display:block">${esc(a.nombre)}</span><span class="det">${relato({ n: a.juntos, yo: a.compre_yo || 0, el: a.compro_amiga || 0 }, { n: a.juntos_act || 0, yo: a.compre_yo_act || 0, el: a.compro_amiga_act || 0 }, a.nombre.split(' ')[0])}</span></span>
+      <span class="info"><span class="t" style="font-weight:700;font-size:17px;display:block">${esc(a.nombre)}</span><span class="det">${relato({ n: a.juntos, yo: a.compre_yo || 0, el: a.compro_amiga || 0 }, { n: a.juntos_act || 0, yo: a.compre_yo_act || 0, el: a.compro_amiga_act || 0 }, pila(a.nombre))}</span></span>
       <span class="der" style="color:var(--tx3);width:18px">${I.chev.replace('<svg', '<svg style="transform:rotate(-90deg)"')}</span></button>`).join('')}</div>`;
   }
   h += nav(s && s.abierto);
@@ -402,7 +408,7 @@ async function amigo(id) {
   let r;
   try { r = await Net.call('nd_amigo', { p_amigo: id, p_anio: S.anio }); } catch (e) { return toast(errTxt(e)); }
   const a = r.amigo, yo_ = r.yo, el_ = r.amiga, j = r.juntos, me = yo();
-  const nom = a.nombre.split(' ')[0];
+  const nom = pila(a.nombre);
   const av = (p, n) => `<span class="avatar" style="width:64px;height:64px;font-size:24px">${p && p.avatar ? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(n))}</span>`;
   const term = v => v === null || v === undefined ? '—' : String(v);
   const fila = (k, x, y, mas = true) => {
@@ -733,13 +739,13 @@ function mensaje(d, x) {
   const s = sorteo(d.anio);
   const c = d.participantes.find(y => y.es_custodio);
   if (x.con_cuenta && x.estado === 'pendiente' && numDe(x)) {
-    return `Hola ${x.nombre.split(' ')[0]}, he cambiado tu parte del décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: ahora juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).\n\nVuelve a confirmarla aquí para que quede constancia:\n${enlace(x.token)}`;
+    return `Hola ${pila(x.nombre)}, he cambiado tu parte del décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: ahora juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).\n\nVuelve a confirmarla aquí para que quede constancia:\n${enlace(x.token)}`;
   }
   if (!numDe(x)) {
-    const js = d.participantes.filter(y => numDe(y) > 0 && y.estado !== 'rechazado').map(y => y.es_yo ? 'yo' : y.nombre.split(' ')[0]);
-    return `Hola ${x.nombre.split(' ')[0]}, te he apuntado como la persona que guarda el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}${js.length ? ` (lo jugamos ${nombres(js)})` : ''}.\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
+    const js = d.participantes.filter(y => numDe(y) > 0 && y.estado !== 'rechazado').map(y => y.es_yo ? 'yo' : pila(y.nombre));
+    return `Hola ${pila(x.nombre)}, te he apuntado como la persona que guarda el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}${js.length ? ` (lo jugamos ${nombres(js)})` : ''}.\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
   }
-  return `Hola ${x.nombre.split(' ')[0]}, te he apuntado en el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).${c ? (c.es_yo ? ' Lo guardo yo.' : c.id === x.id ? ' Lo guardas tú.' : ` Lo guarda ${c.nombre}.`) : ''}\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
+  return `Hola ${pila(x.nombre)}, te he apuntado en el décimo ${pad(d.numero)} de la Lotería de Navidad ${d.anio}: juegas ${cent(jug(d, x))} (${parteTxt(d, x)}).${c ? (c.es_yo ? ' Lo guardo yo.' : c.id === x.id ? ' Lo guardas tú.' : ` Lo guarda ${c.nombre}.`) : ''}\n\nConfírmalo aquí para que quede constancia y te avise si toca:\n${enlace(x.token)}`;
 }
 function invitar(id) {
   const d = S.data.decimos.find(x => x.id === id);
@@ -760,6 +766,148 @@ function invitar(id) {
     $('[data-c=share]', box).onclick = () => compartirTexto(mensaje(d, x), 'Nuestro décimo');
     $('[data-c=copy]', box).onclick = async () => { try { await navigator.clipboard.writeText(mensaje(d, x)); toast('Mensaje copiado'); } catch (e) { toast('No se ha podido copiar'); } };
   });
+}
+
+/* ───────────── Resultados para cada uno ───────────── */
+const normNom = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+// Personas que se juntan en un solo mensaje (p. ej. una pareja que cobra y reparte junta). Se recuerda para otros años.
+const GRUPOS_KEY = 'nd_grupos_resultados';
+const gruposGuardados = () => { try { return JSON.parse(localStorage.getItem(GRUPOS_KEY)) || []; } catch (e) { return []; } };
+const guardarGrupos = g => localStorage.setItem(GRUPOS_KEY, JSON.stringify(g.filter(x => x.length > 1)));
+
+// Cada persona que has metido en tus décimos de la temporada (haya confirmado o no), con su parte de cada uno.
+function personasDe(anio) {
+  const g = new Map();
+  decimosDe(anio).filter(d => d.mio).forEach(d => d.participantes.forEach(x => {
+    if (x.es_yo || x.estado === 'rechazado' || (!numDe(x) && !x.es_custodio)) return;
+    const k = x.clave || 'n:' + normNom(x.nombre);
+    if (!g.has(k)) g.set(k, { k, nombre: x.nombre, email: '', items: [], nombres: new Set() });
+    const p = g.get(k);
+    p.nombres.add(normNom(x.nombre));
+    if (x.nombre.length > p.nombre.length) p.nombre = x.nombre;
+    p.email = p.email || x.email || '';
+    p.items.push({ d, x });
+  }));
+  // Si en un décimo tiene cuenta y en otro solo se apuntó su nombre, es la misma persona.
+  const lista = [...g.values()];
+  lista.filter(p => p.k.startsWith('n:')).forEach(p => {
+    const o = lista.find(q => !q.k.startsWith('n:') && q.nombres.has(p.k.slice(2)));
+    if (o) { o.items.push(...p.items); o.alias = (o.alias || []).concat(p.k); p.items = []; }
+  });
+  return lista.filter(p => p.items.length);
+}
+
+// Une a las personas en destinatarios (sola o en grupo) y suma lo de cada décimo.
+function destinatariosDe(anio) {
+  const gente = personasDe(anio);
+  // Un grupo guardado con nombres sigue valiendo si esa persona acepta luego con su cuenta.
+  const claveDe = k => gente.find(p => p.k === k || (p.alias || []).includes(k)) || (k.startsWith('n:') && gente.find(p => p.nombres.has(k.slice(2))));
+  const usados = new Set(), dest = [];
+  const crear = miembros => {
+    miembros.forEach(m => usados.add(m.k));
+    const por = new Map();
+    miembros.forEach(m => m.items.forEach(({ d, x }) => { if (!por.has(d.id)) por.set(d.id, { d, xs: [] }); por.get(d.id).xs.push(x); }));
+    const items = [...por.values()].sort((a, b) => (b.d.premio_billete || 0) - (a.d.premio_billete || 0) || a.d.numero - b.d.numero)
+      .map(it => ({ ...it, num: it.xs.reduce((t, x) => t + numDe(x), 0) }));
+    let jugado = 0, bruto = 0, impuesto = 0, premiados = 0;
+    items.forEach(it => {
+      if (!it.num) return;
+      jugado += jug(it.d, { reparto_num: it.num });
+      if (it.d.premio_billete) { const r = Premios.parte(it.d.premio_billete, fr(it.d, { reparto_num: it.num })); bruto += r.bruto; impuesto += r.impuesto; premiados++; }
+    });
+    dest.push({ k: miembros.map(m => m.k).join('+'), miembros, items, jugado, bruto, impuesto, neto: bruto - impuesto, premiados });
+  };
+  gruposGuardados().forEach(gr => {
+    const ms = [...new Set(gr.map(claveDe).filter(Boolean))].filter(m => !usados.has(m.k));
+    if (ms.length > 1) crear(ms);
+  });
+  gente.filter(p => !usados.has(p.k)).forEach(p => crear([p]));
+  return dest.sort((a, b) => b.neto - a.neto || a.miembros[0].nombre.localeCompare(b.miembros[0].nombre, 'es'));
+}
+
+function mensajeResultados(p, s) {
+  const v = p.miembros.length > 1;
+  const fase = s.estado >= 3 ? 'ya está la lista oficial' : 'ya ha terminado el sorteo';
+  const entre = { 2: 'entre los dos', 3: 'entre los tres', 4: 'entre los cuatro' }[p.miembros.length] || 'entre todos';
+  const suyo = c => p.miembros.some(m => (c.clave && c.clave === m.k) || normNom(c.nombre) === normNom(m.nombre));
+  const l = [`Hola ${nombres(p.miembros.map(m => pila(m.nombre)))}, ${fase} de la Lotería de Navidad ${s.anio}. Esto es lo ${v ? 'vuestro' : 'tuyo'}:`, ''];
+  p.items.forEach(({ d, num }) => {
+    const pr = d.premio_billete;
+    const c = d.participantes.find(y => y.es_custodio);
+    if (!num) {
+      const js = d.participantes.filter(y => numDe(y) > 0 && y.estado !== 'rechazado').map(y => y.es_yo ? 'yo' : pila(y.nombre));
+      const tot = pr ? Premios.parte(pr, d.jugado_cent / precioDe(d)) : null;
+      l.push(`· ${pad(d.numero)}: lo ${v ? `guarda ${c ? pila(c.nombre) : ''}`.trim() : 'guardas tú'}${js.length ? ` (lo jugamos ${nombres(js)})` : ''}. ${tot ? `${Premios.titulo(d.numero, pr, s.resumen)}: ${fmtEur(tot.neto)} netos para sus titulares${d.cobrado_at ? ' (ya cobrado)' : ''}.` : 'Sin premio.'}`);
+      return;
+    }
+    const x = { reparto_num: num };
+    const r = pr ? Premios.parte(pr, fr(d, x)) : null;
+    l.push(`· ${pad(d.numero)}: ${v ? 'jugasteis' : 'jugaste'} ${cent(jug(d, x))}${v ? ` ${entre}` : ''} (${num >= denDe(d) ? (d.formato === 'participacion' ? 'la participación entera' : 'el décimo entero') : parteTxt(d, x)}). ${r ? `${Premios.titulo(d.numero, pr, s.resumen)}: ${v ? 'os' : 'te'} corresponden ${fmtEur(r.bruto)}${r.impuesto > 0 ? ` y ${v ? 'os lleváis' : 'te llevas'} ${fmtEur(r.neto)} netos` : ''}${d.cobrado_at ? ' (ya cobrado)' : ''}.` : 'Sin premio.'}`);
+  });
+  l.push('');
+  if (p.premiados) {
+    if (p.items.filter(it => it.num).length > 1) l.push(`En total ${v ? `jugasteis ${cent(p.jugado)} ${entre} y os corresponden` : `jugaste ${cent(p.jugado)} y te corresponden`} ${fmtEur(p.bruto)} de premio.`);
+    l.push(p.impuesto > 0 ? `Hacienda retiene el 20 % de lo que pasa de 40.000 € por décimo (${fmtEur(p.impuesto)}), así que ${v ? `os lleváis ${fmtEur(p.neto)} ${entre}` : `te llevas ${fmtEur(p.neto)}`}.` : `${v ? `Os lleváis ${fmtEur(p.neto)} ${entre}` : `Te llevas ${fmtEur(p.neto)}`}, libres de impuestos.`);
+    const porCobrar = p.items.filter(({ d, num }) => num && d.premio_billete && !d.cobrado_at);
+    if (porCobrar.length) {
+      const guarda = porCobrar.map(({ d }) => { const c = d.participantes.find(y => y.es_custodio); return !c ? '' : `el ${pad(d.numero)} lo guard${c.es_yo ? 'o yo' : suyo(c) ? (v ? `a ${pila(c.nombre)}` : 'as tú') : `a ${c.nombre}`}`; }).filter(Boolean);
+      l.push(`Hay de plazo para cobrarlo hasta el ${fecha(s.fecha_caducidad)}${guarda.length ? ` (${guarda.join('; ')})` : ''}.`);
+      if (v) l.push(`Si va solo uno de ${p.miembros.length === 2 ? 'los dos' : 'vosotros'} a cobrarlo, Hacienda se lo apunta todo a esa persona; para que cada uno pague solo por lo suyo, id juntos e identificaos como beneficiarios.`);
+    }
+  } else if (p.jugado) l.push(`Esta vez no ha tocado nada. ¡El año que viene más!`);
+  const pend = p.items.flatMap(({ d, xs }) => xs.filter(x => x.estado === 'pendiente' && x.token).map(x => ({ d, x })));
+  if (pend.length) {
+    l.push('', pend.length === 1
+      ? `${v ? `${pila(pend[0].x.nombre)}, aún no has` : 'Aún no has'} confirmado tu parte del ${pad(pend[0].d.numero)}. Puedes hacerlo aquí para que quede constancia:`
+      : v ? 'Aún no habéis confirmado vuestras partes. Podéis hacerlo aquí para que quede constancia:' : 'Aún no has confirmado tus partes. Puedes hacerlo aquí para que quede constancia:');
+    pend.forEach(({ d, x }) => l.push((pend.length > 1 ? `${pad(d.numero)}${v ? ` (${pila(x.nombre)})` : ''}: ` : '') + enlace(x.token)));
+  } else l.push('', `Lo ${v ? 'tenéis' : 'tienes'} todo en la app: ${location.origin + location.pathname.replace(/index\.html$/, '')}`);
+  return l.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+function resultadosCada(anio) {
+  const s = sorteo(anio);
+  const el = hoja(`<div class="hoja-top"><h3>Resultados para cada uno</h3><button class="icobtn" data-cerrar>${I.x}</button></div><div id="rc"></div>`, 'full');
+  let juntando = null;
+  const pinta = () => {
+    const dest = destinatariosDe(anio);
+    const nom = p => nombres(p.miembros.map(m => m.nombre));
+    $('#rc', el).innerHTML = `
+    <p class="muted" style="margin-top:0">Cada persona que metiste en tus décimos de ${anio}, aunque no lo haya confirmado: sus décimos, lo que le corresponde y lo que se lleva tras el gravamen. Si dos cobran y reparten juntos, júntalos en un solo mensaje.</p>
+    ${juntando ? `<div class="banda oro"><span class="ico">${I.ok}</span><span class="grow"><b>Elige a quién juntar</b><span class="muted">${juntando.size} ${juntando.size === 1 ? 'elegido' : 'elegidos'}</span></span></div>
+      <div class="grupo">${dest.filter(p => p.miembros.length === 1).map(p => `<label class="fila"><span class="toggle" style="width:44px"><input type="checkbox" data-j="${esc(p.k)}" ${juntando.has(p.k) ? 'checked' : ''}><span></span></span><span class="grow"><span class="t">${esc(nom(p))}</span></span></label>`).join('')}</div>
+      <div class="btns"><button class="btn oro" id="juntar-ok" ${juntando.size > 1 ? '' : 'disabled'}>Juntar ${juntando.size > 1 ? juntando.size : ''}</button><button class="btn sec" id="juntar-no">Cancelar</button></div>`
+    : `${dest.map((p, i) => `<div class="lbl">${esc(nom(p))}<span class="muted ${p.neto ? 'oro' : ''}">${p.premiados ? `${p.miembros.length > 1 ? 'se llevan' : 'se lleva'} ${fmtEur(p.neto)}` : p.jugado ? 'sin premio' : 'lo guarda'}</span></div>
+      <div class="small muted" style="margin:-4px 0 4px 4px">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}: ${p.items.map(({ d }) => pad(d.numero)).join(', ')}${p.jugado ? ` · ${p.miembros.length > 1 ? 'jugaron' : 'jugó'} ${cent(p.jugado)}` : ''}${p.items.some(({ xs }) => xs.some(x => x.estado === 'pendiente')) ? ' · sin confirmar' : ''}${p.miembros.length > 1 ? ` · <button class="lnk" data-sep="${i}" style="display:inline;padding:0;margin:0;font-size:inherit;color:var(--oro-tx)">Separar</button>` : ''}</div>
+      <details class="previa"><summary>Ver mensaje</summary><pre>${esc(mensajeResultados(p, s))}</pre></details>
+      <div class="compartir" data-r="${i}">
+        <button data-c="share"><span class="c">${I.compartir}</span>Compartir</button>
+        <a data-c="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(mensajeResultados(p, s))}"><span class="c">${I.chat}</span>WhatsApp</a>
+        <a data-c="mail" href="mailto:${encodeURIComponent(p.miembros.map(m => m.email).filter(Boolean).join(','))}?subject=${encodeURIComponent(`${p.miembros.length > 1 ? 'Vuestros' : 'Tus'} resultados de la Lotería de Navidad ${anio}`)}&body=${encodeURIComponent(mensajeResultados(p, s))}"><span class="c">${I.mail}</span>Correo</a>
+        <button data-c="copy"><span class="c">${I.copiar}</span>Copiar</button></div>`).join('')}
+    <div class="btns">${dest.filter(p => p.miembros.length === 1).length > 1 ? `<button class="btn sec" id="juntar">Juntar personas en un mensaje</button>` : ''}<button class="btn sec" data-cerrar>Listo</button></div>`}`;
+    $$('[data-cerrar]', $('#rc', el)).forEach(b => b.onclick = () => cerrarHoja());
+    $$('.compartir[data-r]', el).forEach(box => {
+      const t = mensajeResultados(dest[+box.dataset.r], s);
+      $('[data-c=share]', box).onclick = () => compartirTexto(t, `Navidad ${anio}`);
+      $('[data-c=copy]', box).onclick = async () => { try { await navigator.clipboard.writeText(t); toast('Mensaje copiado'); } catch (e) { toast('No se ha podido copiar'); } };
+    });
+    $$('[data-sep]', el).forEach(b => b.onclick = () => {
+      const ks = dest[+b.dataset.sep].miembros.flatMap(m => [m.k, ...(m.alias || []), ...[...m.nombres].map(n => 'n:' + n)]);
+      guardarGrupos(gruposGuardados().filter(g => !g.some(k => ks.includes(k)))); vibra(); pinta();
+    });
+    $('#juntar', el) && ($('#juntar', el).onclick = () => { juntando = new Set(); pinta(); });
+    $('#juntar-no', el) && ($('#juntar-no', el).onclick = () => { juntando = null; pinta(); });
+    $$('[data-j]', el).forEach(c => c.onchange = () => { c.checked ? juntando.add(c.dataset.j) : juntando.delete(c.dataset.j); pinta(); });
+    $('#juntar-ok', el) && ($('#juntar-ok', el).onclick = () => {
+      // Se guarda cada persona por su clave y por sus nombres, para reconocerla aunque luego cambie (p. ej. al aceptar con su cuenta).
+      const miembros = [...juntando].map(k => dest.find(p => p.k === k)).filter(Boolean).map(p => p.miembros[0]);
+      const nuevo = miembros.flatMap(m => [m.k, ...(m.alias || []), ...[...m.nombres].map(n => 'n:' + n)]);
+      guardarGrupos(gruposGuardados().filter(g => !g.some(k => nuevo.includes(k))).concat([[...new Set(nuevo)]]));
+      juntando = null; vibra(); pinta(); toast('Juntados en un solo mensaje', 'oro');
+    });
+  };
+  pinta();
 }
 
 /* ───────────── Responder a una invitación ───────────── */
@@ -803,7 +951,7 @@ function editor(d) {
     id: d.id, anio: d.anio, numero: pad(d.numero), formato: d.formato, jugado_cent: d.jugado_cent, serie: d.serie || '', fraccion: d.fraccion || '',
     administracion: d.administracion || '', codigo: d.codigo || '', comprado_por: d.comprado_por || '', foto_path: d.foto_path, fotoBlob: null, fotoUrl: null,
     den: denDe(d),
-    parts: d.participantes.filter(x => x.estado !== 'rechazado' || !x.es_yo).map(x => ({ id: x.id, nombre: x.nombre, email: x.email || '', num: numDe(x), es_custodio: x.es_custodio, es_yo: x.es_yo, estado: x.estado, amigo: x.amigo, solo: !x.es_yo && numDe(x) === 0 })),
+    parts: d.participantes.filter(x => x.estado !== 'rechazado' || !x.es_yo).map(x => ({ id: x.id, nombre: x.nombre, email: x.email || '', num: numDe(x), es_custodio: x.es_custodio, es_yo: x.es_yo, estado: x.estado, amigo: x.amigo, clave: x.clave, solo: !x.es_yo && numDe(x) === 0 })),
     mas: !!(d.serie || d.fraccion || d.administracion || d.codigo || d.foto_path),
   } : {
     id: null, anio: s.anio, numero: '', formato: 'fisico', jugado_cent: s.precio_decimo_cent, serie: '', fraccion: '', administracion: '', codigo: '', comprado_por: me.nombre, foto_path: null, fotoBlob: null, fotoUrl: null,
@@ -825,8 +973,12 @@ function pintarEditor(el) {
   const fisico = E.formato !== 'electronico';
   const iguales = repartoIgual();
   const usados = new Set(E.parts.map(x => x.nombre.toLowerCase()));
-  const amigos = (S.data.amigos || []).filter(a => !usados.has(a.nombre.toLowerCase()) && !E.parts.some(x => x.amigo_id === a.id));
-  const sugerencias = [...amigos.map(a => ({ nombre: a.nombre, amigo_id: a.id, avatar: a.avatar })), ...(S.data.contactos || []).filter(c => !usados.has(c.nombre.toLowerCase()) && !amigos.some(a => a.nombre.toLowerCase() === c.nombre.toLowerCase()))].slice(0, 14);
+  // Cada amigo sale una sola vez, con el nombre que tú le diste si lo apuntaste con otro (p. ej. «Mamá»).
+  const contactos = S.data.contactos || [];
+  const amigos = (S.data.amigos || []).filter(a => !E.parts.some(x => x.amigo_id === a.id || x.clave === a.id))
+    .map(a => { const c = contactos.find(c => c.amigo_id === a.id); return { ...a, nombre: c ? c.nombre : a.nombre, email: c ? c.email || '' : '' }; })
+    .filter(a => !usados.has(a.nombre.toLowerCase()));
+  const sugerencias = [...amigos.map(a => ({ nombre: a.nombre, email: a.email, amigo_id: a.id, avatar: a.avatar })), ...contactos.filter(c => !c.amigo_id && !usados.has(c.nombre.toLowerCase()) && !amigos.some(a => a.nombre.toLowerCase() === c.nombre.toLowerCase()))].slice(0, 14);
   const repetido = E.numero.length === 5 ? decimosDe(E.anio).filter(x => pad(x.numero) === E.numero && x.id !== E.id).length : 0;
   const scroll = el.scrollTop;
   const compradores = [...new Set([yo().nombre, ...E.parts.map(x => x.nombre)])].filter(Boolean);
@@ -904,7 +1056,17 @@ function pintarEditor(el) {
   });
   $$('[data-q]', ed).forEach(b => b.onclick = () => { const x = E.parts.splice(+b.dataset.q, 1)[0]; if (x.es_custodio && E.parts[0] && E.formato !== 'electronico') E.parts[0].es_custodio = true; if (E.parts.length) repartirSiIguales(); pintarEditor(el); });
   const np = $('#nuevo-p', ed);
-  const anadir = (nombre, email = '', amigo_id = '') => { np.value = ''; nombre = nombre.trim(); if (!nombre) return; if (E.parts.some(x => x.nombre.trim().toLowerCase() === nombre.toLowerCase())) return toast(`${nombre} ya está en el décimo`); const eran = repartoIgual(); E.parts.push({ id: null, nombre, email, amigo_id: amigo_id || null, num: 0, es_custodio: false, es_yo: false, estado: 'pendiente' }); if (eran || jugadores().length === 1) repartir(); vibra(); pintarEditor(el); setTimeout(() => $('#nuevo-p', el).focus(), 30); };
+  const anadir = (nombre, email = '', amigo_id = '') => {
+    np.value = ''; nombre = nombre.trim(); if (!nombre) return;
+    // Escrito a mano: si es alguien conocido con ese nombre, se enlaza a su cuenta.
+    if (!amigo_id) {
+      const c = (S.data.contactos || []).find(c => c.nombre.toLowerCase() === nombre.toLowerCase());
+      const a = (S.data.amigos || []).find(a => a.nombre.toLowerCase() === nombre.toLowerCase());
+      amigo_id = (c && c.amigo_id) || (a && a.id) || '';
+      email = email || (c && c.email) || '';
+    }
+    if (E.parts.some(x => x.nombre.trim().toLowerCase() === nombre.toLowerCase())) return toast(`${nombre} ya está en el décimo`);
+    if (amigo_id && E.parts.some(x => x.amigo_id === amigo_id || x.clave === amigo_id)) return toast(`${nombre} ya está en el décimo con otro nombre`); const eran = repartoIgual(); E.parts.push({ id: null, nombre, email, amigo_id: amigo_id || null, num: 0, es_custodio: false, es_yo: false, estado: 'pendiente' }); if (eran || jugadores().length === 1) repartir(); vibra(); pintarEditor(el); setTimeout(() => $('#nuevo-p', el).focus(), 30); };
   np.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); anadir(np.value); } };
   np.onchange = () => anadir(np.value);
   $$('[data-s]', ed).forEach(b => b.onclick = () => anadir(b.dataset.s, b.dataset.e, b.dataset.a));

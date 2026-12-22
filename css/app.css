@@ -332,3 +332,8 @@ textarea#coment { min-height: 24px; max-height: 160px; resize: none; }
 .imp-fila { align-items: flex-start; cursor: pointer; }
 .imp-fila .toggle { margin-top: 4px; }
 a.chip { text-decoration: none; color: var(--tx); }
+
+.previa { margin: 4px 0 0; }
+.previa summary { font-size: 13px; font-weight: 600; color: var(--tx2); cursor: pointer; padding: 4px; }
+.previa pre { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 13px; line-height: 1.45; background: var(--card); box-shadow: var(--sombra); border-radius: 14px; padding: 12px 14px; margin: 6px 0 0; color: var(--tx); }
+.lbl .oro { color: var(--oro-tx); font-weight: 700; }
