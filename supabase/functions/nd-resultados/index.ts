@@ -26,6 +26,55 @@ if (VAPID_PUB && VAPID_PRIV) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUB, V
 // Mínimo por billete de cada premio mayor, en el orden de numero1..numero13 del resumen.
 const MAYORES = [4_000_000, 1_250_000, 500_000, 200_000, 200_000, ...Array(8).fill(60_000)];
 
+// El sorteo se canta en tablas de 200 bolas de premio: 1.807 bolas, 10 tablas (la última, de 7).
+const miles = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ".");
+const BOLAS = 1807, POR_TABLA = 200, TABLAS = Math.ceil(BOLAS / POR_TABLA);
+
+// Bolas de premio ya cantadas = números que han salido del bombo. La lista también trae los
+// premios derivados (aproximaciones, centenas, dos últimas cifras, reintegros): se descuentan,
+// y cuenta como cantado el número con premio mayor o al que le queda al menos una pedrea.
+function bolasCantadas(res: Record<string, number>, lista: Record<string, string>) {
+  const m = [1, 2, 3, 4, 5].map((k) => res[`n${k}`]);
+  const mayores = [...m, ...[6, 7, 8, 9, 10, 11, 12, 13].map((k) => res[`n${k}`])].filter((x) => x >= 0);
+  const hay = (x: number) => Number.isFinite(x) && x >= 0;
+  const vecino = (a: number, b: number) => (a + 1) % 100000 === b || (b + 1) % 100000 === a;
+  const APROX = [20_000, 12_500, 9_600];
+  let n = 0;
+  for (const [k, v] of Object.entries(lista)) {
+    if (!/^\d{1,5}$/.test(k)) continue;
+    const num = Number(k);
+    let resto = Number(v);
+    if (!(resto > 0)) continue;
+    if (mayores.includes(num)) { n++; continue; }
+    m.slice(0, 3).forEach((x, i) => { if (hay(x) && vecino(num, x)) resto -= APROX[i]; });
+    m.forEach((x) => { if (hay(x) && Math.floor(x / 100) === Math.floor(num / 100)) resto -= 1000; });
+    m.slice(0, 3).forEach((x) => { if (hay(x) && x % 100 === num % 100) resto -= 1000; });
+    if (hay(m[0]) && m[0] % 10 === num % 10) resto -= 200;
+    if (resto >= 1000) n++;
+  }
+  return Math.min(BOLAS, n);
+}
+
+// Aviso al terminar cada tabla, a quien tiene décimos ese año. Misma etiqueta: cada aviso
+// sustituye al anterior en el móvil en vez de acumularse.
+async function avisarTabla(anio: number, antes: number, ahora: number) {
+  const tAntes = Math.floor(antes / POR_TABLA), tAhora = Math.floor(ahora / POR_TABLA);
+  const fin = ahora >= BOLAS && antes < BOLAS;
+  if (tAhora <= tAntes && !fin) return null;
+  const { data: decs } = await sb.from("nd_decimos").select("id, creado_por").eq("anio", anio);
+  const ids = (decs ?? []).map((d) => d.id);
+  const { data: parts } = ids.length
+    ? await sb.from("nd_participantes").select("user_id").in("decimo_id", ids).eq("estado", "aceptado").not("user_id", "is", null)
+    : { data: [] };
+  const usuarios = [...new Set([...(decs ?? []).map((d) => d.creado_por), ...(parts ?? []).map((p) => p.user_id)])];
+  const quedan = TABLAS - tAhora;
+  const titulo = fin ? "Ha terminado el sorteo" : `Tabla ${tAhora} de ${TABLAS} terminada`;
+  const cuerpo = fin
+    ? `Ya han salido los ${miles(BOLAS)} premios. Mira cómo han quedado tus décimos.`
+    : `${quedan === 1 ? `Queda la última, con ${BOLAS - tAhora * POR_TABLA} bolas` : `Quedan ${quedan} tablas`} · ${miles(ahora)} de ${miles(BOLAS)} premios cantados.`;
+  return await enviar(usuarios.map((u) => ({ user_id: u, decimo_id: null, titulo, cuerpo, tag: "nd-tabla" })));
+}
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -63,7 +112,7 @@ function validar(anio: number, resumen: Record<string, number>, lista: Record<st
   return null;
 }
 
-async function enviar(avisos: { user_id: string; decimo_id: string | null; titulo: string; cuerpo: string; url?: string }[]) {
+async function enviar(avisos: { user_id: string; decimo_id: string | null; titulo: string; cuerpo: string; url?: string; tag?: string }[]) {
   if (!avisos.length || !VAPID_PRIV) return { enviados: 0, fallidos: 0 };
   const usuarios = [...new Set(avisos.map((a) => a.user_id))];
   const { data: subs } = await sb.from("nd_push").select("endpoint, user_id, sub").in("user_id", usuarios);
@@ -71,7 +120,7 @@ async function enviar(avisos: { user_id: string; decimo_id: string | null; titul
   await Promise.all(avisos.flatMap((a) =>
     (subs ?? []).filter((s) => s.user_id === a.user_id).map(async (s) => {
       const payload = JSON.stringify({
-        title: a.titulo, body: a.cuerpo, tag: a.decimo_id ?? "nd",
+        title: a.titulo, body: a.cuerpo, tag: a.tag ?? a.decimo_id ?? "nd",
         url: a.url ?? (a.decimo_id ? `./#d=${a.decimo_id}` : "./"),
       });
       try {
@@ -147,12 +196,27 @@ async function actualizar() {
     const fallo = validar(anio, resumen, lista);
     const res: Record<string, number> = {};
     for (let k = 1; k <= 13; k++) res[`n${k}`] = Number(resumen?.[`numero${k}`] ?? 0);
+    // Tablas: nunca hacia atrás; el primer recuento tras desplegar no avisa.
+    let antes: number | null = null;
+    if (!fallo) {
+      try {
+        const { data: prev } = await sb.from("nd_sorteos").select("resumen").eq("anio", anio).maybeSingle();
+        antes = typeof prev?.resumen?.bolas === "number" ? prev.resumen.bolas : null;
+        res.bolas = Math.max(antes ?? 0, bolasCantadas(res, lista));
+      } catch (_) { /* sin recuento: los premios siguen */ }
+    }
     const { data, error } = await sb.rpc("nd_cargar_premios", {
       p_anio: anio, p_estado: st, p_resumen: fallo ? null : res, p_lista: fallo ? null : lista,
     });
     if (error) throw new Error(error.message);
     avisos = data ?? [];
     salida.lista = fallo ? `descartada: ${fallo}` : Object.keys(lista).length - 1;
+    if (typeof res.bolas === "number") {
+      salida.bolas = res.bolas;
+      if (antes !== null) {
+        try { salida.tabla = await avisarTabla(anio, antes, res.bolas); } catch (e) { salida.tabla = String(e); }
+      }
+    }
   }
   const { data: rec, error: e2 } = await sb.rpc("nd_recordatorios");
   if (e2) throw new Error(e2.message);

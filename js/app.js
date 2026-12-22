@@ -207,7 +207,19 @@ function estadoSorteo(s, lista) {
   const aqui = `<span class="explica">Aquí irán apareciendo los números premiados según salgan del bombo y, si alguno de tus décimos tiene premio, lo que te llevas. También te avisamos en el móvil si activas los avisos.</span>`;
   if (falta > 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>${falta === 1 ? 'El sorteo es mañana' : `Faltan ${falta} días para el sorteo`}</b><span class="muted">${fecha(s.fecha_sorteo)} a las 9:00</span>${aqui}</span></div>`;
   if (s.estado <= 1 && falta === 0 && s.estado === 0) return `<div class="banda"><span class="vivo"></span><span><b>Hoy es el sorteo</b><span class="muted">Empieza a las 9:00 · la lista se actualiza sola</span>${aqui}</span></div>`;
-  if (s.estado === 1) return `<div class="banda"><span class="vivo"></span><span><b>En directo</b><span class="muted">Los premios se van comprobando solos${s.actualizado_at ? ' · ' + new Date(s.actualizado_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : ''}</span></span></div>`;
+  if (s.estado === 1) {
+    const hora = s.actualizado_at ? ' · ' + new Date(s.actualizado_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+    const b = s.resumen && typeof s.resumen.bolas === 'number' ? s.resumen.bolas : null;
+    if (b === null) return `<div class="banda"><span class="vivo"></span><span><b>En directo</b><span class="muted">Los premios se van comprobando solos${hora}</span></span></div>`;
+    // 1.807 bolas de premio en tablas de 200: 10 tablas, la última de 7.
+    const t = Math.min(10, Math.floor(b / 200) + 1), enT = b - (t - 1) * 200, deT = t === 10 ? 7 : 200;
+    const quedan = 10 - t;
+    return `<div class="banda vivo-tablas"><span class="vivo"></span><span class="grow">
+      <b>En directo · tabla ${t} de 10</b>
+      <span class="muted">${enT} de ${deT} bolas en esta tabla · ${quedan ? `${quedan === 1 ? 'queda 1 tabla' : `quedan ${quedan} tablas`} más` : 'es la última'}</span>
+      <span class="tablas">${Array.from({ length: 10 }, (_, i) => `<i style="--p:${i < t - 1 ? 100 : i === t - 1 ? Math.round(enT / deT * 100) : 0}%"></i>`).join('')}</span>
+      <span class="muted">${String(b).replace(/\B(?=(\d{3})+$)/g, '.')} de 1.807 premios cantados${hora}</span></span></div>`;
+  }
   const quedan = dias(hoy, s.fecha_caducidad);
   if (quedan < 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>Plazo de cobro terminado</b><span class="muted">Acabó el ${fecha(s.fecha_caducidad)}</span></span></div>`;
   if (lista.length && !lista.some(d => d.premio_billete)) return `<div class="banda"><span class="ico">${I.ok}</span><span><b>Sin premio esta vez</b><span class="muted">${s.estado >= 3 ? 'Comprobado con la lista oficial' : 'Lista provisional del sorteo'}</span></span></div>`;

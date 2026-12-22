@@ -5,6 +5,7 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 ## 20/12/2026 — Reparto exacto
 
 - **Importar muchos décimos desde fotos.** La app da unas instrucciones para pegar en ChatGPT, Claude o Gemini junto con las fotos. La respuesta (un JSON) se pega en la app, que enseña cada décimo para revisarlo y los apunta todos de una vez. Comprueba número, serie y fracción con el código de barras, y deja desmarcado lo que no cuadra.
+- **Tablas del sorteo en directo**: durante el sorteo se ve en qué tabla va (de las 10), cuántas bolas lleva de sus 200 y cuántos de los 1.807 premios se han cantado. Al terminar cada tabla llega un aviso a quien tiene décimos ese año.
 - **Amigos en presente durante la temporada**: «Compartís un décimo comprado por Laura» hasta que empieza la siguiente (1 de junio); las temporadas pasadas, en pasado. Quién compró va en la misma frase, para que no parezcan décimos distintos.
 - **Los amigos no desaparecen** cuando cambia su parte de un décimo y tienen que volver a confirmarla.
 - **Cambiar quién guarda el décimo** entre personas que ya estaban en él ya se guarda bien (antes daba error).
