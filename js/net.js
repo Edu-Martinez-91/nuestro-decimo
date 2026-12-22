@@ -61,14 +61,16 @@ const MockNet = (() => {
   const now = () => new Date().toISOString();
   const id = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
   const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
-  const temporada = () => { const h = hoy(), y = +h.slice(0, 4); return h >= `${y}-06-01` ? y : y - 1; };
+  const ventaEst = a => { const d = new Date(Date.UTC(a, 5, 28)); d.setUTCDate(28 + (8 - (d.getUTCDay() || 7)) % 7); return d.toISOString().slice(0, 10); };
+  const venta = (a, db) => (db && db.sorteos[a] && db.sorteos[a].fecha_venta) || ventaEst(a);
+  const temporada = () => { const h = hoy(), y = +h.slice(0, 4); return h >= venta(y, load()) ? y : y - 1; };
   const caducidad = a => { const d = new Date(Date.UTC(a + 1, 2, 22)); if (d.getUTCDay() === 0) d.setUTCDate(23); return d.toISOString().slice(0, 10); };
-  const abierto = (a, db) => { const s = db.sorteos[a]; return hoy() >= `${a}-06-01` && hoy() <= (s ? s.fecha_caducidad : caducidad(a)); };
+  const abierto = (a, db) => { const s = db.sorteos[a]; return hoy() >= venta(a, db) && hoy() <= (s ? s.fecha_caducidad : caducidad(a)); };
   const fresh = () => ({ sorteos: {}, premios: {}, perfiles: {}, decimos: [], parts: [], push: [], coments: [], cid: 1 });
   const load = () => { try { return { ...fresh(), ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch (e) { return fresh(); } };
   const save = d => localStorage.setItem(KEY, JSON.stringify(d));
   const need = () => { const u = uid(); if (!u) throw new Error('sin_sesion'); return u; };
-  const asegurar = (d, a) => { if (!d.sorteos[a]) d.sorteos[a] = { anio: a, fecha_sorteo: `${a}-12-22`, fecha_caducidad: caducidad(a), precio_decimo_cent: 2000, estado: 0, resumen: null, actualizado_at: null }; };
+  const asegurar = (d, a) => { if (!d.sorteos[a]) d.sorteos[a] = { anio: a, fecha_sorteo: `${a}-12-22`, fecha_caducidad: caducidad(a), fecha_venta: ventaEst(a), venta_confirmada: false, precio_decimo_cent: 2000, estado: 0, resumen: null, actualizado_at: null }; };
   const miembro = (d, dec, u) => dec.creado_por === u || d.parts.some(p => p.decimo_id === dec.id && p.user_id === u && p.estado === 'aceptado');
   const json = (d, dec, u) => ({
     ...dec, mio: dec.creado_por === u,
@@ -100,7 +102,7 @@ const MockNet = (() => {
       const mios = d.decimos.filter(x => miembro(d, x, u));
       return {
         me: { id: u, ...d.perfiles[u] }, hoy: hoy(), ahora: now(),
-        sorteos: Object.values(d.sorteos).filter(s => abierto(s.anio, d) || mios.some(x => x.anio === s.anio)).map(s => ({ ...s, abierto: abierto(s.anio, d) })).sort((x, y) => y.anio - x.anio),
+        sorteos: Object.values(d.sorteos).filter(s => abierto(s.anio, d) || (s.anio === a && hoy() < venta(s.anio, d)) || mios.some(x => x.anio === s.anio)).map(s => ({ ...s, fecha_venta: venta(s.anio, d), venta_confirmada: !!s.venta_confirmada, abierto: abierto(s.anio, d), proxima: hoy() < venta(s.anio, d) })).sort((x, y) => y.anio - x.anio),
         decimos: mios.map(x => json(d, x, u)),
         amigos: [...new Set(miembros(d).filter(z => z.user_id === u).map(z => z.decimo_id))].flatMap(id => miembros(d).filter(z => z.decimo_id === id && z.user_id !== u).map(z => z.user_id)).filter((v, i, a) => a.indexOf(v) === i).map(id => ({ id, nombre: (d.perfiles[id] || {}).nombre || 'Sin nombre', avatar: null })),
         invitaciones: d.parts.filter(p => p.estado === 'pendiente' && (p.user_id === u || (!p.user_id && (p.invitado_id === u || (p.email || '') === email)))).filter(p => { const x = d.decimos.find(y => y.id === p.decimo_id); return x && x.creado_por !== u && !miembro(d, x, u); }).map(p => ({ token: p.token, reconfirmar: p.user_id === u, decimo: json(d, d.decimos.find(y => y.id === p.decimo_id), null) })),

@@ -14,6 +14,9 @@ create table if not exists public.nd_sorteos (
   resumen           jsonb,                         -- {"n1":..,"n13":..} números de los premios mayores
   actualizado_at    timestamptz
 );
+-- Inicio de la venta de décimos: hasta que SELAE lo anuncie (hacia junio) es una estimación.
+alter table public.nd_sorteos add column if not exists fecha_venta date;
+alter table public.nd_sorteos add column if not exists venta_confirmada boolean not null default false;
 comment on table public.nd_sorteos is 'Un Sorteo de Navidad por año. fecha_caducidad = 3 meses desde el día siguiente al sorteo (+1 si cae en domingo).';
 
 create table if not exists public.nd_premios (
@@ -127,28 +130,40 @@ language sql immutable set search_path = '' as $$
   from (select (p_sorteo + 1 + interval '3 months' - interval '1 day')::date as d) x
 $$;
 
+-- Estimación del inicio de venta: el primer lunes desde el 28 de junio (2023: 3 de julio;
+-- 2026: 29 de junio). Se corrige con la fecha oficial en cuanto SELAE la anuncia.
+create or replace function public.nd_venta_estimada(p_anio int) returns date
+language sql immutable set search_path = '' as $$
+  select make_date(p_anio, 6, 28) + ((8 - extract(isodow from make_date(p_anio, 6, 28))::int) % 7)
+$$;
+
+create or replace function public.nd_fecha_venta(p_anio int) returns date
+language sql stable set search_path = '' as $$
+  select coalesce((select fecha_venta from public.nd_sorteos where anio = p_anio), public.nd_venta_estimada(p_anio))
+$$;
+
 create or replace function public.nd_asegurar_sorteo(p_anio int) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if p_anio < 2020 or p_anio > 2100 then raise exception 'anio_invalido'; end if;
-  insert into public.nd_sorteos (anio, fecha_sorteo, fecha_caducidad)
-  values (p_anio, make_date(p_anio, 12, 22), public.nd_caducidad(make_date(p_anio, 12, 22)))
+  insert into public.nd_sorteos (anio, fecha_sorteo, fecha_caducidad, fecha_venta)
+  values (p_anio, make_date(p_anio, 12, 22), public.nd_caducidad(make_date(p_anio, 12, 22)), public.nd_venta_estimada(p_anio))
   on conflict (anio) do nothing;
 end $$;
 
--- Se pueden apuntar décimos de un año desde el 1 de junio hasta el último día de cobro.
+-- Se pueden apuntar décimos de un año desde que salen a la venta hasta el último día de cobro.
 create or replace function public.nd_anio_abierto(p_anio int) returns boolean
 language sql stable set search_path = '' as $$
-  select public.nd_hoy() between make_date(p_anio, 6, 1)
+  select public.nd_hoy() between public.nd_fecha_venta(p_anio)
          and coalesce((select fecha_caducidad from public.nd_sorteos where anio = p_anio),
                       public.nd_caducidad(make_date(p_anio, 12, 22)))
 $$;
 
--- Temporada en curso: la de este año desde el 1 de junio; antes, la del año pasado.
--- Lo compartido en ella se cuenta en presente («compartís») hasta que empieza la siguiente.
+-- Temporada en curso: la de este año desde que salen a la venta sus décimos; antes, la del
+-- año pasado. Lo compartido en ella va en presente («compartís») hasta que empieza la siguiente.
 create or replace function public.nd_temporada() returns int
 language sql stable set search_path = '' as $$
-  select case when public.nd_hoy() >= make_date(extract(year from public.nd_hoy())::int, 6, 1)
+  select case when public.nd_hoy() >= public.nd_fecha_venta(extract(year from public.nd_hoy())::int)
               then extract(year from public.nd_hoy())::int else extract(year from public.nd_hoy())::int - 1 end
 $$;
 
@@ -255,10 +270,13 @@ begin
     'sorteos', (select coalesce(jsonb_agg(jsonb_build_object(
         'anio', s.anio, 'fecha_sorteo', s.fecha_sorteo, 'fecha_caducidad', s.fecha_caducidad,
         'precio_decimo_cent', s.precio_decimo_cent, 'estado', s.estado, 'resumen', s.resumen,
-        'actualizado_at', s.actualizado_at, 'abierto', public.nd_anio_abierto(s.anio)
+        'actualizado_at', s.actualizado_at, 'abierto', public.nd_anio_abierto(s.anio),
+        'fecha_venta', public.nd_fecha_venta(s.anio), 'venta_confirmada', s.venta_confirmada,
+        'proxima', v_hoy < public.nd_fecha_venta(s.anio)
       ) order by s.anio desc), '[]'::jsonb)
       from public.nd_sorteos s
       where public.nd_anio_abierto(s.anio)
+         or (s.anio = v_anio and v_hoy < public.nd_fecha_venta(s.anio))
          or exists (select 1 from public.nd_decimos d where d.anio = s.anio and public.nd_es_miembro(d.id, v_uid))),
     'decimos', (select coalesce(jsonb_agg(public.nd_decimo_json(d.id, v_uid) order by d.anio desc, d.creado_at), '[]'::jsonb)
       from public.nd_decimos d where public.nd_es_miembro(d.id, v_uid)),
@@ -799,3 +817,7 @@ create policy nd_fotos_borrar on storage.objects for delete to authenticated
 
 revoke all on function public.nd_latido() from public;
 grant execute on function public.nd_latido() to anon, authenticated;
+
+-- Fechas de venta: estimación para los años sin ella; 2026 empezó el 29 de junio (confirmado).
+update public.nd_sorteos set fecha_venta = public.nd_venta_estimada(anio) where fecha_venta is null;
+update public.nd_sorteos set fecha_venta = date '2026-06-29', venta_confirmada = true where anio = 2026 and not venta_confirmada;

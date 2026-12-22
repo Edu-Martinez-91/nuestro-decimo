@@ -5,6 +5,9 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 ## 20/12/2026 — Reparto exacto
 
 - **Importar muchos décimos desde fotos.** La app da unas instrucciones para pegar en ChatGPT, Claude o Gemini junto con las fotos. La respuesta (un JSON) se pega en la app, que enseña cada décimo para revisarlo y los apunta todos de una vez. Comprueba número, serie y fracción con el código de barras, y deja desmarcado lo que no cuadra.
+- **Entre temporadas, «¡Nos vemos en Navidad!»**: pasado el plazo de cobro, la app abre una pantalla con los días que faltan para que salgan a la venta los décimos del año siguiente, y desde ahí se entra en la temporada pasada (tus décimos, premios y cifras) o en la próxima.
+- **Cada temporada se abre cuando salen a la venta sus décimos** (a finales de junio o principios de julio). Hasta que se anuncia la fecha oficial, la app muestra una estimada.
+- **Tus cifras de la temporada**: cuando acaba el sorteo, décimos jugados, lo que jugaste, lo que ganaste neto y el balance.
 - **Resultados más rápidos el día del sorteo**: los números se leen cada minuto directamente de las páginas de resultados de RTVE, con el espejo público de respaldo.
 - **Tablas del sorteo en directo**: durante el sorteo se ve en qué tabla va (de las 10), cuántas bolas lleva de sus 200 y cuántos de los 1.807 premios se han cantado. Al terminar cada tabla llega un aviso a quien tiene décimos ese año.
 - **Amigos en presente durante la temporada**: «Compartís un décimo comprado por Laura» hasta que empieza la siguiente (1 de junio); las temporadas pasadas, en pasado. Quién compró va en la misma frase, para que no parezcan décimos distintos.

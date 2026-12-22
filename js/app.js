@@ -62,7 +62,7 @@ function logo(anim = false, size = 30) {
 }
 
 /* ───────────── Estado ───────────── */
-const S = { data: null, anio: null, cargado: false, timer: null, vista: 'decimos', amigos: null };
+const S = { data: null, anio: undefined, cargado: false, timer: null, vista: 'decimos', amigos: null };
 const yo = () => S.data && S.data.me;
 const sorteo = a => S.data.sorteos.find(s => s.anio === a);
 const decimosDe = a => S.data.decimos.filter(d => d.anio === a);
@@ -127,7 +127,9 @@ async function cargar() {
   }
   const primera = !S.cargado;
   S.cargado = true;
-  if (!S.anio || !sorteo(S.anio)) S.anio = (S.data.sorteos.find(s => s.abierto) || S.data.sorteos[0] || {}).anio;
+  // Por defecto, la temporada abierta (desde que salen a la venta hasta el último día de
+  // cobro). Entre temporadas, S.anio = null: pantalla «Nos vemos en Navidad».
+  if (S.anio === undefined || (S.anio !== null && !sorteo(S.anio))) S.anio = (S.data.sorteos.find(s => s.abierto) || {}).anio ?? null;
   render();
   celebrar();
   programarRefresco();
@@ -167,30 +169,74 @@ async function nuevaVersion() {
 setInterval(() => { if (!document.hidden) nuevaVersion(); }, 5 * 60000);
 
 /* ───────────── Inicio ───────────── */
+const entretemporada = () => !S.data.sorteos.some(s => s.abierto);
+// Temporadas que se pueden elegir: la abierta, las que tienen décimos y, entre temporadas, la próxima.
+const visibles = () => S.data.sorteos.filter(s => s.abierto || decimosDe(s.anio).length || (s.proxima && entretemporada()));
+
+function pausa() {
+  const prox = S.data.sorteos.find(s => s.proxima);
+  const pasadas = S.data.sorteos.filter(s => !s.abierto && !s.proxima && decimosDe(s.anio).length);
+  const faltan = prox ? dias(S.data.hoy, prox.fecha_venta) : null;
+  let h = cabecera() + `<div class="pausa">
+    <div class="pausa-logo">${logo(false, 120)}</div>
+    <h1>¡Nos vemos en Navidad!</h1>
+    <p class="muted">${pasadas.length ? `La temporada ${pasadas[0].anio} ha terminado: ya pasó el plazo para cobrar los premios.` : 'Ahora mismo no hay ninguna temporada abierta.'}${prox ? ` Los décimos de ${prox.anio} salen a la venta ${prox.venta_confirmada ? 'el' : 'hacia el'} ${fecha(prox.fecha_venta)}${prox.venta_confirmada ? '' : ' (fecha estimada)'}.` : ''}</p>
+    ${prox ? `<div class="cuenta"><b class="num">${faltan}</b><span>${faltan === 1 ? 'día' : 'días'} para la venta</span></div>` : ''}
+  </div><div class="lista">`;
+  if (prox) h += `<button class="card temporada-card" data-a="${prox.anio}"><span class="grow"><span class="t">Navidad ${prox.anio}</span><span class="s">Podrás apuntar tus décimos en cuanto salgan a la venta</span></span><span class="der">${I.chev.replace('<svg', '<svg style="transform:rotate(-90deg)"')}</span></button>`;
+  pasadas.forEach(s => {
+    const l = decimosDe(s.anio), prem = l.filter(d => d.premio_billete).length;
+    h += `<button class="card temporada-card" data-a="${s.anio}"><span class="grow"><span class="t">Navidad ${s.anio}</span><span class="s">${l.length} ${l.length === 1 ? 'décimo' : 'décimos'}${prem ? ` · ${prem} con premio` : ''} · tus cifras</span></span><span class="der">${I.chev.replace('<svg', '<svg style="transform:rotate(-90deg)"')}</span></button>`;
+  });
+  h += `</div>` + nav(false);
+  pintar(h);
+  enlazarNav();
+  $$('[data-a]').forEach(b => b.onclick = () => { vibra(); S.anio = +b.dataset.a; window.scrollTo(0, 0); render(); programarRefresco(); });
+}
+
+// Tus cifras de la temporada, cuando el sorteo ya se ha celebrado.
+function cifrasTemporada(s, lista) {
+  if (s.estado < 2) return '';
+  const mias = lista.filter(d => miParte(d) && numDe(miParte(d)) > 0);
+  if (!mias.length) return '';
+  const jugado = mias.reduce((t, d) => t + jug(d, miParte(d)), 0);
+  const premios = mias.map(premioDe).filter(p => p && p.mio);
+  const neto = premios.reduce((t, p) => t + p.mio.neto, 0);
+  const balance = neto - jugado / 100;
+  return `<div class="lbl">Tu Navidad ${s.anio}</div><div class="tuparte">
+    <div class="card"><div class="k">Décimos</div><div class="v num">${mias.length}</div><div class="small muted">${premios.length ? `${premios.length} con premio` : 'sin premio'}</div></div>
+    <div class="card"><div class="k">Jugaste</div><div class="v num">${cent(jugado)}</div><div class="small muted">tu parte</div></div>
+    <div class="card"><div class="k">Ganaste</div><div class="v num ${neto ? 'oro' : ''}">${fmtEur(neto)}</div><div class="small muted">netos</div></div>
+    <div class="card"><div class="k">Balance</div><div class="v num" style="color:${balance >= 0 ? 'var(--ok)' : 'var(--tx2)'}">${balance >= 0 ? '+' : '−'}${fmtEur(Math.abs(balance))}</div><div class="small muted">${balance >= 0 ? 'a favor' : 'en contra'}</div></div>
+  </div>`;
+}
+
 function inicio() {
+  if (S.anio === null) return pausa();
   const s = sorteo(S.anio);
   const me = yo();
   const lista = decimosDe(S.anio).sort((a, b) => (b.premio_billete || 0) - (a.premio_billete || 0) || a.creado_at.localeCompare(b.creado_at));
-  const varios = S.data.sorteos.length > 1;
+  const varios = visibles().length > 1 || entretemporada();
   const juego = lista.reduce((t, d) => t + (miParte(d) ? jug(d, miParte(d)) : 0), 0);
   let h = cabecera();
   if (!s) { pintar(h + `<div class="vacio"><p>No hay sorteos abiertos.</p></div>` + nav(false)); enlazarNav(); return; }
   h += `<button class="temporada" id="temp" ${varios ? '' : 'disabled'}>Navidad ${s.anio}${varios ? `<span class="chev">${I.chev}</span>` : ''}</button>
-  <p class="sub">${lista.length ? `${lista.length} ${lista.length === 1 ? 'décimo' : 'décimos'}${juego ? ` · juegas ${cent(juego)}` : ''}` : 'Sorteo del 22 de diciembre'}</p>`;
+  <p class="sub">${lista.length ? `${lista.length} ${lista.length === 1 ? 'décimo' : 'décimos'}${juego ? ` · ${s.estado >= 2 ? 'jugaste' : 'juegas'} ${cent(juego)}` : ''}` : 'Sorteo del 22 de diciembre'}</p>`;
 
   S.data.invitaciones.filter(i => i.decimo.anio === s.anio || true).length && (h += `<button class="banda oro" id="invs"><span class="ico">${I.arroba}</span><span class="grow"><b>${S.data.invitaciones.every(i => i.reconfirmar) ? (S.data.invitaciones.length === 1 ? 'Ha cambiado tu parte de un décimo' : `Ha cambiado tu parte de ${S.data.invitaciones.length} décimos`) : S.data.invitaciones.length === 1 ? 'Te han incluido en un décimo' : `Tienes ${S.data.invitaciones.length} décimos por confirmar`}</b><span class="muted">${S.data.invitaciones.some(i => i.reconfirmar) ? 'Vuelve a confirmarla para que quede constancia' : 'Confírmalo para que quede constancia'}</span></span></button>`);
   h += estadoSorteo(s, lista);
   h += mayores(s);
   h += botin(s, lista);
-  if (lista.length && pedirAvisos()) h += `<button class="banda" id="avisos"><span class="ico">${I.campana}</span><span><b>Activa los avisos</b><span class="muted">Te avisamos en cuanto salga un premio tuyo</span></span></button>`;
+  h += cifrasTemporada(s, lista);
+  if (lista.length && s.abierto && pedirAvisos()) h += `<button class="banda" id="avisos"><span class="ico">${I.campana}</span><span><b>Activa los avisos</b><span class="muted">Te avisamos en cuanto salga un premio tuyo</span></span></button>`;
 
   if (!lista.length) {
-    h += `<div class="vacio">${logo(false, 120)}<h2>Tu primer décimo</h2><p>${s.abierto ? 'Apunta el número, quién juega y cuánto. Luego invita al resto para que quede constancia.' : 'De este sorteo ya no se pueden apuntar décimos.'}</p></div>`;
+    h += `<div class="vacio">${logo(false, 120)}<h2>Tu primer décimo</h2><p>${s.abierto ? 'Apunta el número, quién juega y cuánto. Luego invita al resto para que quede constancia.' : s.proxima ? 'Cuando salgan a la venta, apunta aquí tus décimos y los de tu gente.' : 'De este sorteo ya no se pueden apuntar décimos.'}</p></div>`;
   } else {
     h += `<div class="lista">${lista.map(tarjeta).join('')}</div>`;
   }
   if (s.abierto) h += `<button class="lnk importar-lnk" id="importar">${I.foto.replace('<svg', '<svg width="16" height="16"')} ¿Muchos décimos? Impórtalos desde fotos</button>`;
-  h += `<p class="fuente">Plazo para cobrar los premios: hasta el ${fecha(s.fecha_caducidad)}.</p>`;
+  if (!s.proxima) h += `<p class="fuente">Plazo para cobrar los premios: hasta el ${fecha(s.fecha_caducidad)}.</p>`;
   h += nav(s.abierto);
   pintar(h);
   enlazarNav();
@@ -205,6 +251,10 @@ function estadoSorteo(s, lista) {
   const hoy = S.data.hoy;
   const falta = dias(hoy, s.fecha_sorteo);
   const aqui = `<span class="explica">Aquí irán apareciendo los números premiados según salgan del bombo y, si alguno de tus décimos tiene premio, lo que te llevas. También te avisamos en el móvil si activas los avisos.</span>`;
+  if (s.proxima) {
+    const v = dias(hoy, s.fecha_venta);
+    return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>${v === 1 ? 'Mañana salen a la venta' : `Faltan ${v} días para que salgan a la venta`}</b><span class="muted">${s.venta_confirmada ? 'Desde el' : 'Hacia el'} ${fecha(s.fecha_venta)}${s.venta_confirmada ? '' : ' · fecha estimada: la confirmamos cuando se anuncie'}</span><span class="explica">Hasta entonces no se pueden apuntar décimos de ${s.anio}. El sorteo es el ${fecha(s.fecha_sorteo)}.</span></span></div>`;
+  }
   if (falta > 0) return `<div class="banda"><span class="ico">${I.reloj}</span><span><b>${falta === 1 ? 'El sorteo es mañana' : `Faltan ${falta} días para el sorteo`}</b><span class="muted">${fecha(s.fecha_sorteo)} a las 9:00</span>${aqui}</span></div>`;
   if (s.estado <= 1 && falta === 0 && s.estado === 0) return `<div class="banda"><span class="vivo"></span><span><b>Hoy es el sorteo</b><span class="muted">Empieza a las 9:00 · la lista se actualiza sola</span>${aqui}</span></div>`;
   if (s.estado === 1) {
@@ -268,8 +318,9 @@ function tarjeta(d) {
   const p = miParte(d);
   const otros = d.participantes.filter(x => !x.es_yo && x.estado !== 'rechazado').map(x => x.nombre);
   let det;
-  if (p && numDe(p) >= denDe(d)) det = d.formato === 'participacion' ? `Juegas ${cent(d.jugado_cent)}` : 'Juegas el décimo entero';
-  else if (p && numDe(p) > 0) det = `Juegas ${cent(jug(d, p))}${otros.length ? ' · con ' + nombres(otros) : ''}`;
+  const ya = (sorteo(d.anio) || {}).estado >= 2, J = ya ? 'Jugaste' : 'Juegas';
+  if (p && numDe(p) >= denDe(d)) det = d.formato === 'participacion' ? `${J} ${cent(d.jugado_cent)}` : `${J} el décimo entero`;
+  else if (p && numDe(p) > 0) det = `${J} ${cent(jug(d, p))}${otros.length ? ' · con ' + nombres(otros) : ''}`;
   else det = otros.length ? 'Para ' + nombres(otros) : FORMATOS[d.formato];
   const pr = premioDe(d);
   const pend = d.mio && d.participantes.some(x => !x.es_yo && x.estado === 'pendiente');
@@ -307,7 +358,7 @@ function enlazarNav() {
 /* ───────────── Amigos ───────────── */
 // Una sola frase con quién compró lo compartido, para que no parezcan décimos distintos:
 // «Compartís un décimo comprado por Laura» (temporada en curso, en presente hasta que
-// empieza la siguiente el 1 de junio) · «Compartisteis 3 décimos: 1 comprado por ti y 2
+// salen a la venta los décimos de la siguiente) · «Compartisteis 3 décimos: 1 comprado por ti y 2
 // por Laura» (temporadas pasadas). t = totales, a = temporada en curso: { n, yo, el }.
 function relato(t, a, nombre) {
   const n = k => `${k === 1 ? 'un' : k} ${k === 1 ? 'décimo' : 'décimos'}`;
@@ -417,9 +468,10 @@ function toast(txt, cls = '') {
 }
 
 function temporadas() {
+  const ok = `<span style="width:20px;color:var(--ok)">${I.ok}</span>`;
   const el = hoja(`<div class="hoja-top"><h3>Temporada</h3><button class="icobtn" data-cerrar>${I.x}</button></div>
-    <div class="grupo">${S.data.sorteos.map(s => `<button class="fila" data-a="${s.anio}" style="width:100%;text-align:left"><span class="grow"><span class="t">Navidad ${s.anio}</span><span class="s" style="display:block">${decimosDe(s.anio).length} décimos · ${s.abierto ? 'abierta' : 'cerrada'}</span></span>${s.anio === S.anio ? `<span style="width:20px;color:var(--ok)">${I.ok}</span>` : ''}</button>`).join('')}</div>`);
-  $$('[data-a]', el).forEach(b => b.onclick = () => { S.anio = +b.dataset.a; cerrarHoja(); S.vista = 'decimos'; render(); programarRefresco(); });
+    <div class="grupo">${entretemporada() ? `<button class="fila" data-a="" style="width:100%;text-align:left"><span class="grow"><span class="t">Nos vemos en Navidad</span><span class="s" style="display:block">Pantalla de inicio entre temporadas</span></span>${S.anio === null ? ok : ''}</button>` : ''}${visibles().map(s => `<button class="fila" data-a="${s.anio}" style="width:100%;text-align:left"><span class="grow"><span class="t">Navidad ${s.anio}</span><span class="s" style="display:block">${s.proxima ? `aún no está a la venta` : `${decimosDe(s.anio).length} décimos · ${s.abierto ? 'abierta' : 'cerrada'}`}</span></span>${s.anio === S.anio ? ok : ''}</button>`).join('')}</div>`);
+  $$('[data-a]', el).forEach(b => b.onclick = () => { S.anio = b.dataset.a ? +b.dataset.a : null; cerrarHoja(); S.vista = 'decimos'; render(); programarRefresco(); });
 }
 
 /* ───────────── Detalle ───────────── */
@@ -442,7 +494,7 @@ async function detalle(id, scroll) {
   if (p && numDe(p) > 0) {
     const mio = pr && pr.mio;
     h += `<div class="tuparte">
-      <div class="card"><div class="k">Juegas</div><div class="v num">${cent(jug(d, p))}</div><div class="small muted">${parteTxt(d, p)}</div></div>
+      <div class="card"><div class="k">${s.estado >= 2 ? 'Jugaste' : 'Juegas'}</div><div class="v num">${cent(jug(d, p))}</div><div class="small muted">${parteTxt(d, p)}</div></div>
       <div class="card"><div class="k">${mio ? 'Te llevas' : 'Si toca el Gordo'}</div><div class="v num ${mio ? 'oro' : ''}">${fmtEur((mio || Premios.parte(Premios.POR_BILLETE.gordo, fr(d, p))).neto)}</div><div class="small muted">${mio ? (mio.impuesto > 0 ? `neto · ${fmtEur(mio.bruto)} − ${fmtEur(mio.impuesto)} de gravamen` : 'neto, sin gravamen') : 'neto, tras el gravamen'}</div></div>
     </div>`;
   }
@@ -1079,7 +1131,7 @@ function ajustes() {
 /* ───────────── Celebración ───────────── */
 function celebrar() {
   const visto = JSON.parse(localStorage.getItem('nd_vistos') || '{}');
-  const nuevos = S.data.decimos.filter(d => d.premio_billete && d.premio_billete > (visto[d.id] || 0));
+  const nuevos = S.data.decimos.filter(d => d.premio_billete && d.premio_billete > (visto[d.id] || 0) && (sorteo(d.anio) || {}).abierto);
   if (!nuevos.length) return;
   nuevos.forEach(d => visto[d.id] = d.premio_billete);
   localStorage.setItem('nd_vistos', JSON.stringify(visto));
