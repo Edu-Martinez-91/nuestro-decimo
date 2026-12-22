@@ -411,10 +411,13 @@ async function amigo(id) {
   const nom = pila(a.nombre);
   const av = (p, n) => `<span class="avatar" style="width:64px;height:64px;font-size:24px">${p && p.avatar ? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : esc(inicial(n))}</span>`;
   const term = v => v === null || v === undefined ? '—' : String(v);
-  const fila = (k, x, y, mas = true) => {
-    const nx = Number(x), ny = Number(y), comp = mas && Number.isFinite(nx) && Number.isFinite(ny) && nx !== ny;
-    return `<div class="vs"><b class="num ${comp && nx > ny ? 'gana' : ''}">${esc(x ?? '—')}</b><span>${k}</span><b class="num ${comp && ny > nx ? 'gana' : ''}">${esc(y ?? '—')}</b></div>`;
+  const fila = (k, x, y, mas = true, fmt = v => v) => {
+    const nx = x === null || x === undefined ? NaN : Number(x), ny = y === null || y === undefined ? NaN : Number(y), comp = mas && Number.isFinite(nx) && Number.isFinite(ny) && nx !== ny;
+    const ver = v => v === null || v === undefined ? '—' : fmt(v);
+    const tam = v => { const t = String(ver(v)).length; return t > 9 ? 'largo' : t > 6 ? 'medio' : ''; };
+    return `<div class="vs"><b class="num ${tam(x)} ${comp && nx > ny ? 'gana' : ''}">${esc(ver(x))}</b><span>${k}</span><b class="num ${tam(y)} ${comp && ny > nx ? 'gana' : ''}">${esc(ver(y))}</b></div>`;
   };
+  const pct = v => String(v).replace(/\B(?=(\d{3})+$)/g, '.') + ' %';
   let curioso = '';
   if (yo_.terminacion !== null && yo_.terminacion === el_.terminacion) curioso = `Los dos sois del ${yo_.terminacion}.`;
   else if (j.repetido) curioso = `Habéis repetido el ${pad(j.repetido.numero)} ${j.repetido.veces} veces.`;
@@ -431,6 +434,7 @@ async function amigo(id) {
       ${fila('Décimos jugados', yo_.decimos_total, el_.decimos_total)}
       ${fila('Años jugando', yo_.anios, el_.anios)}
       ${fila('Con premio', yo_.premiados, el_.premiados)}
+      ${fila('Ganado / gastado', yo_.rentabilidad, el_.rentabilidad, true, pct)}
       ${fila('Décimos guardados', yo_.custodio, el_.custodio)}
     </div>
     <div class="lbl">Juntos</div>
@@ -441,7 +445,7 @@ async function amigo(id) {
       <div class="card"><div class="k">Quién los guarda</div><div class="v num" style="font-size:18px;margin-top:6px">Tú ${j.guarda_yo} · ${esc(nom)} ${j.guarda_amiga}</div></div>
     </div>
     ${j.ultimos.length ? `<div class="lbl">Vuestros décimos</div><div class="chips">${j.ultimos.map(x => `<button data-d="${x.id}" class="num ${x.premio_billete ? 'on' : ''}" style="${x.premio_billete ? 'background:var(--oro);color:#111015' : ''}">${pad(x.numero)} <span class="muted" style="font-weight:500">· ${x.anio}</span></button>`).join('')}</div>` : ''}
-    <p class="fuente">${esc(nom)} ve las mismas cifras. Solo se cuentan décimos, nunca lo que juega cada uno en los que no compartís.</p>`);
+    <p class="fuente">${esc(nom)} ve las mismas cifras. Solo se cuentan décimos y porcentajes, nunca lo que juega cada uno en los que no compartís. «Ganado / gastado» es lo que se ha llevado cada uno, neto, sobre lo que ha jugado en sorteos ya celebrados: 100 % es recuperar lo jugado.</p>`);
   $$('[data-d]', el).forEach(b => b.onclick = () => { const d = S.data.decimos.find(x => x.id === b.dataset.d); if (d) { S.anio = d.anio; detalle(d.id); } });
 }
 

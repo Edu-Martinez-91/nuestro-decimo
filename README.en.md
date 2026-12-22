@@ -58,7 +58,7 @@ Every December it is the same story: a *décimo* split with a friend, another on
 | 📊 **Your Christmas in numbers** | Once the draw is over: tickets played, what you played, what you won net and the season's balance. |
 | ⏳ **Claim deadline** | A countdown to the last day to claim, with reminders 30, 7 and 1 day before. |
 | 🗂️ **Other people's tickets** | You can add and keep an eye on tickets you do not play yourself, because you bought or keep them for other people: you get the alert if they win and see what they take home, separately from your own. |
-| 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. From then on no link is needed to add them to another ticket: the invitation reaches them in the app and by email, and they just confirm it. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
+| 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. From then on no link is needed to add them to another ticket: the invitation reaches them in the app and by email, and they just confirm it. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets, and each person's winnings as a percentage of what they spent… |
 | 📸 **Import from photos** | Lots of tickets? Copy the instructions, paste them into your AI (ChatGPT, Claude, Gemini) with the photos, and paste its answer back into the app. Review each ticket and add them all at once. Anything that does not match the barcode is left unticked. |
 | 💬 **Comments** | Every ticket has its own thread for anything worth noting, such as where it is kept or who paid for it. |
 | 🌗 **Light, dark or system** | Chosen in Settings, where you can also share the app. |
@@ -114,7 +114,7 @@ That is the figure the app shows under «Te llevas» (what you take home). Each 
 
 - **No build step and no client dependencies.** Static files, served as they are.
 - **Security on the server.** The client never touches the tables. Every function checks who is calling and whether they belong to the ticket.
-- **Privacy.** A ticket is visible only to whoever added it and to those who confirmed their share. Photos are stored privately and deleted the day after the last day to claim. The friends panel shows counts only, never amounts from tickets you do not share.
+- **Privacy.** A ticket is visible only to whoever added it and to those who confirmed their share. Photos are stored privately and deleted the day after the last day to claim. The friends panel shows counts and percentages only, never amounts from tickets you do not share.
 - **Local simulator.** Without Supabase configured, the whole app runs in the browser with test data.
 
 ## Run your own

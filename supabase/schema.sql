@@ -708,10 +708,18 @@ end $$;
 create or replace function public.nd_cifras(p_user uuid, p_anio int) returns jsonb
 language sql stable security definer set search_path = '' as $$
   with j as (
-    select d.anio, d.numero, p.es_custodio, pr.importe_billete
+    select d.anio, d.numero, p.es_custodio, pr.importe_billete, s.estado,
+           -- fracción del décimo que juega esta persona (1/3 exacto)
+           d.jugado_cent::numeric * p.reparto_num / coalesce(d.reparto_den, d.jugado_cent) / s.precio_decimo_cent f,
+           d.jugado_cent::numeric * p.reparto_num / coalesce(d.reparto_den, d.jugado_cent) / 100 gastado
     from public.nd_participantes p join public.nd_decimos d on d.id = p.decimo_id
+    join public.nd_sorteos s on s.anio = d.anio
     left join public.nd_premios pr on pr.anio = d.anio and pr.numero = d.numero
     where p.user_id = p_user and p.estado = 'aceptado' and p.reparto_num > 0
+  ), r as (
+    -- Solo sorteos ya celebrados. Ganado = premio neto tras el gravamen (20 % de lo que pase de 40.000 € por décimo, prorrateado).
+    select gastado, coalesce(importe_billete / 10.0 * f - greatest(0, importe_billete / 10.0 * f - 40000 * f) * 0.2, 0) ganado
+    from j where estado >= 2
   )
   select jsonb_build_object(
     'decimos_anio', count(*) filter (where anio = p_anio),
@@ -720,7 +728,9 @@ language sql stable security definer set search_path = '' as $$
     'premiados', count(*) filter (where importe_billete is not null),
     'custodio', count(*) filter (where es_custodio),
     'terminacion', (select numero % 10 from j group by numero % 10 order by count(*) desc, max(anio) desc limit 1),
-    'desde', min(anio))
+    'desde', min(anio),
+    -- Porcentaje de lo ganado (neto) sobre lo gastado; solo el porcentaje, nunca importes.
+    'rentabilidad', (select case when sum(gastado) > 0 then round(100 * sum(ganado) / sum(gastado))::int end from r))
   from j
 $$;
 

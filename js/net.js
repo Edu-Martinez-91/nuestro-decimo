@@ -93,7 +93,15 @@ const MockNet = (() => {
   const moda = arr => { const c = {}; arr.forEach(v => c[v] = (c[v] || 0) + 1); const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k === undefined ? null : +k; };
   const cifras = (d, u, anio) => {
     const j = d.parts.filter(p => p.user_id === u && p.estado === 'aceptado' && (p.reparto_num ?? p.importe_cent) > 0).map(p => ({ p, x: d.decimos.find(y => y.id === p.decimo_id) })).filter(o => o.x);
-    return { decimos_anio: j.filter(o => o.x.anio === anio).length, decimos_total: j.length, anios: new Set(j.map(o => o.x.anio)).size, premiados: j.filter(o => (d.premios[o.x.anio] || {})[o.x.numero]).length, custodio: j.filter(o => o.p.es_custodio).length, terminacion: moda(j.map(o => o.x.numero % 10)), desde: j.length ? Math.min(...j.map(o => o.x.anio)) : null };
+    return { decimos_anio: j.filter(o => o.x.anio === anio).length, decimos_total: j.length, anios: new Set(j.map(o => o.x.anio)).size, premiados: j.filter(o => (d.premios[o.x.anio] || {})[o.x.numero]).length, custodio: j.filter(o => o.p.es_custodio).length, terminacion: moda(j.map(o => o.x.numero % 10)), desde: j.length ? Math.min(...j.map(o => o.x.anio)) : null, rentabilidad: (() => {
+      let g = 0, n = 0;
+      j.filter(o => (d.sorteos[o.x.anio] || {}).estado >= 2).forEach(({ p, x }) => {
+        const den = x.reparto_den || x.jugado_cent, num = p.reparto_num ?? p.importe_cent, f = x.jugado_cent * num / den / ((d.sorteos[x.anio] || {}).precio_decimo_cent || 2000);
+        g += x.jugado_cent * num / den / 100;
+        const b = (d.premios[x.anio] || {})[x.numero]; if (b) { const br = b / 10 * f; n += br - Math.max(0, br - 40000 * f) * 0.2; }
+      });
+      return g > 0 ? Math.round(100 * n / g) : null;
+    })() };
   };
   const API = {
     nd_estado() {

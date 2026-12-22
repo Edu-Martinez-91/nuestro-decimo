@@ -56,7 +56,7 @@ Cada diciembre pasa lo mismo: un décimo a medias con un amigo, otro a cuartos c
 | 📊 **Tu Navidad en cifras** | Al acabar el sorteo: décimos jugados, lo que jugaste, lo que ganaste neto y el balance de la temporada. |
 | ⏳ **Plazo de cobro** | Cuenta atrás hasta el último día para cobrar, con recordatorios a 30, 7 y 1 día. |
 | 🗂️ **Décimos de otros** | Puedes apuntar y vigilar décimos que no juegas tú, porque los compraste o los guardas para otras personas: te avisa si tocan y ves lo que se llevan ellos, aparte de lo tuyo. |
-| 👯 **Amigos** | Si compartes un décimo con alguien y lo confirma, sois amigos. A partir de ahí, para incluirle en otro décimo no hace falta enlace: le llega en la app y por correo, y solo tiene que confirmarlo. Cada pareja tiene su panel: décimos de cada uno, terminación favorita, premios juntos, quién guarda más los décimos… |
+| 👯 **Amigos** | Si compartes un décimo con alguien y lo confirma, sois amigos. A partir de ahí, para incluirle en otro décimo no hace falta enlace: le llega en la app y por correo, y solo tiene que confirmarlo. Cada pareja tiene su panel: décimos de cada uno, terminación favorita, premios juntos, quién guarda más los décimos, y el porcentaje de lo ganado sobre lo gastado de cada uno… |
 | 📸 **Importar desde fotos** | ¿Muchos décimos? Copias unas instrucciones, las pegas en tu IA (ChatGPT, Claude, Gemini) con las fotos, y pegas su respuesta en la app. Revisas cada décimo y los apuntas todos de una vez. Lo que no cuadra con el código de barras queda desmarcado. |
 | 💬 **Comentarios** | Cada décimo tiene su hilo para apuntar lo que haga falta, como dónde está guardado o quién lo pagó. |
 | 🌗 **Claro, oscuro o el del sistema** | Se elige en Ajustes, donde también se comparte la app. |
@@ -112,7 +112,7 @@ Es la cifra que muestra la app en «Te llevas». Cada titular paga solo por su p
 
 - **Sin build ni dependencias en el cliente.** Archivos estáticos que se sirven tal cual.
 - **Seguridad en el servidor.** El cliente nunca toca las tablas. Cada función comprueba quién llama y si es miembro del décimo.
-- **Privacidad.** Un décimo solo lo ven quien lo apunta y quienes confirman su parte. Las fotos se guardan en privado y se borran al día siguiente del último día de cobro. En el panel de amigos solo hay recuentos, nunca importes de décimos que no compartís.
+- **Privacidad.** Un décimo solo lo ven quien lo apunta y quienes confirman su parte. Las fotos se guardan en privado y se borran al día siguiente del último día de cobro. En el panel de amigos solo hay recuentos y porcentajes, nunca importes de décimos que no compartís.
 - **Simulador local.** Sin Supabase configurado, la app funciona entera en el navegador con datos de prueba.
 
 ## Montarlo tú

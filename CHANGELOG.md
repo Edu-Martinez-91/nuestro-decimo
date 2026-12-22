@@ -4,6 +4,7 @@ Cambios visibles de Nuestro décimo, del más reciente al más antiguo.
 
 ## 22/12/2026 — Día del sorteo
 
+- **Ganado / gastado en el panel de cada amigo.** Junto a las demás cifras, el porcentaje de lo que se ha llevado cada uno (neto, tras el gravamen) sobre lo que ha jugado en sorteos ya celebrados: 100 % es recuperar lo jugado. Se muestra solo el porcentaje, nunca importes.
 - **A cada uno lo suyo.** Después del sorteo, «Cuéntale a cada uno lo suyo» prepara un mensaje para cada persona que metiste en tus décimos, aunque no lo haya confirmado: sus décimos, lo que jugó, lo que le corresponde y lo que se lleva tras el gravamen, el plazo para cobrar y quién guarda cada décimo. Se manda por WhatsApp, correo o el menú de compartir, y a quien aún no ha confirmado le va su enlace.
 - **Resultados más claros, persona a persona.** Cada persona es una caja plegada con su nombre, sus décimos y lo que se lleva. Al desplegarla: lo que jugó, el premio y el gravamen en tres cajitas, sus décimos premiados en filas (número, parte, tipo de premio, quién lo guarda e importe neto), los que no tienen premio plegados aparte, y botones discretos para WhatsApp, correo, compartir, copiar y ver el mensaje.
 - **Mensajes conjuntos.** Si dos o más personas cobran y se reparten el premio, se las junta en un solo mensaje: «jugasteis 10 € entre los dos… os lleváis…». Se hace con «Juntar a varias personas en un mensaje», arriba del todo, o con «Juntar» en cada persona. La app lo recuerda para otros años y se puede separar cuando se quiera.
