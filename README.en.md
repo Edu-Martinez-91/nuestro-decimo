@@ -45,20 +45,24 @@ Every December it is the same story: a *décimo* split with your sister, another
 
 | | |
 |---|---|
-| 🎟️ **Add a ticket in seconds** | A big number and little else. Paper, online or a club share. Series, fraction, lottery office, code and photo only if you want them. The photo is deleted automatically once the claim period ends. |
+| 🎟️ **Add a ticket in seconds** | A big number and little else. Paper, online or a club share. Series, fraction, lottery office, code and photo only if you want them. The photo is taken inside the app with a ticket-shaped frame, and deleted automatically once the claim period ends. |
 | 🤝 **Split the stake** | In euros, or equal shares in one tap. Shares are exact fractions: split three ways, each person holds exactly a third, and the prize is split the same way. Amounts are shown truncated, never rounded up (€6.66). |
 | ✉️ **Invite the others** | By WhatsApp, email, the phone's share menu or by copying the link. If you add their email, the invitation shows up when they sign in, even if they never open the link. |
-| 🔐 **Who keeps it** | For a paper ticket you choose who looks after it. That person commits to not losing it and to going with the other holders to claim it, all of them identifying as beneficiaries. |
-| 📜 **A record** | Every confirmation is stored with its date and time. If someone's share changes, they have to confirm it again. The record can be shared as text in one tap. |
+| 🔐 **Who keeps it** | For a paper ticket you choose who looks after it, even someone who does not play (for instance, whoever bought it for others). That person commits to not losing it and to going with the other holders to claim it, all of them identifying as beneficiaries. |
+| 📜 **A record** | Every confirmation is stored with its date and time. If someone's share changes, they are told (in the app, on their phone and by email) and have to confirm it again. The record can be shared as text in one tap. |
+| 🧑‍🤝‍🧑 **One person, one profile** | Call someone whatever you like («Mum»): when they accept with their Google account, they are still one person everywhere (suggestions, friends, results), and the app will not let you add them twice to the same ticket under another name. |
+| 🔴 **The draw, live** | On 22 December you can see which *tabla* the draw is on (out of 10), how many of its 200 balls have been drawn and how many of the 1,807 prizes have been called. An alert arrives when each *tabla* ends. |
 | 🔔 **Instant alerts** | Phone notifications as soon as one of your tickets wins, even with the app closed. |
 | 💶 **What you take home, net** | Adds up your share of every winning ticket and deducts the 20 % tax on anything above €40,000 per *décimo*. |
+| 📨 **To each their own** | After the draw, a message for every person you added to your tickets, confirmed or not: their tickets, what they played, what they are owed and what they take home after tax, with the deadline and who keeps each ticket. Send it by WhatsApp, email or the share menu. People who claim and split together (a couple, say) can be joined into a single message: «you won this between the two of you». |
+| 📊 **Your Christmas in numbers** | Once the draw is over: tickets played, what you played, what you won net and the season's balance. |
 | ⏳ **Claim deadline** | A countdown to the last day to claim, with reminders 30, 7 and 1 day before. |
 | 👪 **Other people's tickets** | You can add and keep an eye on tickets you do not play yourself, such as your parents': you get the alert if they win and see what they take home, separately from your own. |
 | 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. From then on no link is needed to add them to another ticket: the invitation reaches them in the app and by email, and they just confirm it. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
 | 📸 **Import from photos** | Lots of tickets? Copy the instructions, paste them into your AI (ChatGPT, Claude, Gemini) with the photos, and paste its answer back into the app. Review each ticket and add them all at once. Anything that does not match the barcode is left unticked. |
 | 💬 **Comments** | Every ticket has its own thread for anything worth noting, such as where it is kept or who paid for it. |
-| 🌗 **Light, dark or system** | Chosen in Settings. |
-| 📅 **Every year** | Each Christmas opens its own season automatically. Earlier ones stay available. |
+| 🌗 **Light, dark or system** | Chosen in Settings, where you can also share the app. |
+| 📅 **Every year** | Each season opens by itself when its tickets go on sale. Once the claim period is over, the app opens on «¡Nos vemos en Navidad!» (see you at Christmas) with a countdown to the sale date, and from there you can open the past season or the next one. Earlier seasons stay available. |
 
 <p align="center">
   <img src="docs/compartir.png" alt="New ticket, invitation by WhatsApp or email, and the other person's confirmation">
@@ -66,10 +70,10 @@ Every December it is the same story: a *décimo* split with your sister, another
 
 ## How prizes are checked
 
-During the draw, a server function downloads every minute the prize list published by [an open mirror of RTVE's results](https://github.com/pclemente/NumerosLoteriaNavidad). It matches the list against the stored tickets and sends the alerts.
+During the draw, a server function reads RTVE's results pages every minute, with [an open mirror of those results](https://github.com/pclemente/NumerosLoteriaNavidad) as a fallback. It matches the list against the stored tickets, counts the balls drawn so far to know which *tabla* the draw is on, and sends the alerts.
 
-- **Speed:** prizes arrive a few minutes after the broadcast. While the app is open, the list refreshes on its own.
-- **Reliability:** before a list is loaded, it must belong to that year's draw and agree with the top prizes. Last year's data cannot slip in.
+- **Speed:** prizes show up in the app a minute or two after they are called. While the app is open, the list refreshes on its own.
+- **Reliability:** before a list is loaded, it must belong to that year's draw, agree with the top prizes and hold no fewer numbers than the one already loaded. Neither last year's data nor a half-loaded list can slip in.
 - **Breakdown:** each prize is explained part by part (first prize, adjacent numbers, hundreds, last two digits, refund, *pedrea*). The calculation was validated against all 14,029 winning numbers of 2025.
 - **Before claiming,** always check on [loteriasyapuestas.es](https://www.loteriasyapuestas.es).
 
@@ -78,7 +82,7 @@ During the draw, a server function downloads every minute the prize list publish
 | | |
 |---|---|
 | **Draw** | 22 December, from 9:00 |
-| **Tickets can be added** | from 1 June until the last day to claim |
+| **Tickets can be added** | from the day they go on sale until the last day to claim. Sales usually start on the first Monday on or after 28 June (29 June in 2026); until the date is announced, the app shows an estimate. |
 | **Last day to claim** | 3 months from the day after the draw. For Christmas 2026: **22 March 2027**. If it falls on a Sunday, it moves to Monday. |
 | **Where to claim** | Up to €2,000 per *décimo*, at any lottery office. Above that, at a partner bank. |
 
@@ -103,7 +107,7 @@ That is the figure the app shows under «Te llevas» (what you take home). Each 
  Supabase ── Postgres (nd_* tables, RLS with no direct access, everything through functions)
    │          Auth (Google) · Storage (private photos per ticket)
    │
-   ├── pg_cron ──► nd-resultados Edge Function ──► results mirror
+   ├── pg_cron ──► nd-resultados Edge Function ──► RTVE (mirror as fallback)
    │                       │
    └────────────────────── └──► Web Push ──► phone notifications
 ```
