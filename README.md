@@ -29,7 +29,7 @@
 
 ## La idea
 
-Cada diciembre pasa lo mismo: un décimo a medias con tu hermana, otro a cuartos con los del trabajo, una participación de la peña… y al final nadie recuerda quién puso cuánto, quién tiene el papel ni si alguno ha tocado.
+Cada diciembre pasa lo mismo: un décimo a medias con un amigo, otro a cuartos con los del trabajo, una participación de la peña… y al final nadie recuerda quién puso cuánto, quién tiene el papel ni si alguno ha tocado.
 
 **Nuestro décimo** lo resuelve con una app que cabe en la pantalla de inicio. Apuntas el número, dices quién juega y cuánto, y mandas a cada uno su enlace. Cuando lo confirman con su cuenta de Google, queda **constancia con fecha y hora** de lo que juega cada uno. El día del sorteo la app comprueba los premios sola y **te avisa al momento** si uno de tus décimos tiene premio.
 
@@ -48,14 +48,14 @@ Cada diciembre pasa lo mismo: un décimo a medias con tu hermana, otro a cuartos
 | ✉️ **Invita a los demás** | Por WhatsApp, por correo, con el menú de compartir del móvil o copiando el enlace. Si pones su correo, la invitación le aparece al entrar aunque no abra el enlace. |
 | 🔐 **Quién lo guarda** | En un décimo físico se elige quién lo custodia, aunque no juegue (por ejemplo, quien lo compró para otros). Esa persona se compromete a no perderlo y a ir con el resto de titulares a cobrarlo, identificándose todos como beneficiarios. |
 | 📜 **Constancia** | Cada confirmación queda registrada con fecha y hora. Si cambia la parte de alguien, se le avisa (en la app, en el móvil y por correo) y tiene que volver a confirmarla. La constancia se comparte como texto en un toque. |
-| 🧑‍🤝‍🧑 **Una persona, un perfil** | Puedes llamar a alguien como quieras («Mamá»): cuando acepta con su cuenta de Google, sigue siendo una sola persona en todas partes (sugerencias, amigos, resultados), y la app no deja meterla dos veces en el mismo décimo con otro nombre. |
+| 🧑‍🤝‍🧑 **Una persona, un perfil** | Puedes llamar a alguien como quieras (con un apodo, por ejemplo): cuando acepta con su cuenta de Google, sigue siendo una sola persona en todas partes (sugerencias, amigos, resultados), y la app no deja meterla dos veces en el mismo décimo con otro nombre. |
 | 🔴 **El sorteo en directo** | El 22 de diciembre se ve en qué tabla va el sorteo (de las 10), cuántas bolas lleva de sus 200 y cuántos de los 1.807 premios se han cantado. Al acabar cada tabla llega un aviso. |
 | 🔔 **Avisos al momento** | Notificaciones en el móvil en cuanto uno de tus décimos tiene premio, también con la app cerrada. |
 | 💶 **Lo que te llevas, neto** | Suma tu parte de cada décimo premiado y descuenta el gravamen del 20 % sobre lo que pase de 40.000 € por décimo. |
-| 📨 **A cada uno lo suyo** | Después del sorteo, un mensaje para cada persona que metiste en tus décimos, aunque no lo haya confirmado: sus décimos, lo que jugó, lo que le corresponde y lo que se lleva tras el gravamen, con el plazo y quién guarda cada décimo. Se manda por WhatsApp, correo o el menú de compartir. A quienes cobran y reparten juntos (por ejemplo, una pareja) se les junta en un solo mensaje: «os ha tocado entre los dos». |
+| 📨 **A cada uno lo suyo** | Después del sorteo, un mensaje para cada persona que metiste en tus décimos, aunque no lo haya confirmado: sus décimos, lo que jugó, lo que le corresponde y lo que se lleva tras el gravamen, con el plazo y quién guarda cada décimo. Se manda por WhatsApp, correo o el menú de compartir. Si dos o más personas cobran y se reparten el premio, se las puede juntar en un solo mensaje: «os ha tocado entre los dos». |
 | 📊 **Tu Navidad en cifras** | Al acabar el sorteo: décimos jugados, lo que jugaste, lo que ganaste neto y el balance de la temporada. |
 | ⏳ **Plazo de cobro** | Cuenta atrás hasta el último día para cobrar, con recordatorios a 30, 7 y 1 día. |
-| 👪 **Décimos de otros** | Puedes apuntar y vigilar décimos que no juegas tú, como los de tus padres: te avisa si tocan y ves lo que se llevan ellos, aparte de lo tuyo. |
+| 🗂️ **Décimos de otros** | Puedes apuntar y vigilar décimos que no juegas tú, porque los compraste o los guardas para otras personas: te avisa si tocan y ves lo que se llevan ellos, aparte de lo tuyo. |
 | 👯 **Amigos** | Si compartes un décimo con alguien y lo confirma, sois amigos. A partir de ahí, para incluirle en otro décimo no hace falta enlace: le llega en la app y por correo, y solo tiene que confirmarlo. Cada pareja tiene su panel: décimos de cada uno, terminación favorita, premios juntos, quién guarda más los décimos… |
 | 📸 **Importar desde fotos** | ¿Muchos décimos? Copias unas instrucciones, las pegas en tu IA (ChatGPT, Claude, Gemini) con las fotos, y pegas su respuesta en la app. Revisas cada décimo y los apuntas todos de una vez. Lo que no cuadra con el código de barras queda desmarcado. |
 | 💬 **Comentarios** | Cada décimo tiene su hilo para apuntar lo que haga falta, como dónde está guardado o quién lo pagó. |

@@ -14,7 +14,7 @@ const fechaHora = d => new Date(d).toLocaleString('es-ES', { day: '2-digit', mon
 const manana = d => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const dias = (de, a) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 86400000);
 const inicial = n => (String(n || '?').trim()[0] || '?').toUpperCase();
-// Nombre de pila, respetando los compuestos habituales («María Luisa», «Juan Carlos»).
+// Nombre de pila, respetando los compuestos habituales («María José», «Juan Carlos»).
 const SEGUNDOS = new Set('luisa jose josé carmen dolores teresa isabel pilar angeles ángeles jesus jesús antonio carlos manuel luis miguel maria maría elena victoria rosa cristina mar paz eugenia francisco javier ignacio angel ángel ramon ramón alberto andres andrés'.split(' '));
 const pila = n => { const t = String(n || '').trim().split(/\s+/); return t.length >= 3 && SEGUNDOS.has(t[1].toLowerCase()) ? t[0] + ' ' + t[1] : t[0]; };
 const nombres = arr => arr.length <= 1 ? (arr[0] || '') : arr.slice(0, -1).join(', ') + ' y ' + arr[arr.length - 1];
@@ -294,7 +294,7 @@ function mayores(s) {
 function botin(s, lista) {
   const todos = lista.filter(d => d.premio_billete).map(d => ({ d, p: premioDe(d) }));
   const prem = todos.filter(x => x.p.mio);
-  // Décimos que apuntas para otros (p. ej. tus padres): su premio no es tuyo, pero se ve aparte.
+  // Décimos que apuntas para otros (p. ej. comprados para otras personas): su premio no es tuyo, pero se ve aparte.
   const otros = todos.filter(x => !x.p.mio && x.d.mio);
   const ajenos = otros.length ? `<div class="fila"><span>Para otros · ${otros.length} ${otros.length === 1 ? 'décimo' : 'décimos'} que gestionas</span><b class="num">${fmtEur(otros.reduce((t, x) => t + x.p.total.neto, 0))}</b></div>` : '';
   if (!prem.length && otros.length) {
@@ -363,9 +363,9 @@ function enlazarNav() {
 
 /* ───────────── Amigos ───────────── */
 // Una sola frase con quién compró lo compartido, para que no parezcan décimos distintos:
-// «Compartís un décimo comprado por Laura» (temporada en curso, en presente hasta que
+// «Compartís un décimo comprado por Ana» (temporada en curso, en presente hasta que
 // salen a la venta los décimos de la siguiente) · «Compartisteis 3 décimos: 1 comprado por ti y 2
-// por Laura» (temporadas pasadas). t = totales, a = temporada en curso: { n, yo, el }.
+// por Ana» (temporadas pasadas). t = totales, a = temporada en curso: { n, yo, el }.
 function relato(t, a, nombre) {
   const n = k => `${k === 1 ? 'un' : k} ${k === 1 ? 'décimo' : 'décimos'}`;
   const nom = esc(nombre);
@@ -660,7 +660,7 @@ function importar() {
       <p class="muted" style="margin-top:0">Haz fotos de tus décimos y participaciones y deja que una IA los lea por ti. Después los revisas aquí antes de guardarlos.</p>
       <div class="grupo pasos">
         <div class="fila"><span class="avatar sm">1</span><span class="grow"><span class="t">Copia las instrucciones</span><span class="s" style="display:block">Le explican a la IA qué tiene que sacar de las fotos</span></span></div>
-        <div class="fila"><span class="avatar sm">2</span><span class="grow"><span class="t">Pégalas en tu IA con las fotos</span><span class="s" style="display:block">Si quieres, dile también quién juega: «todos a medias Roque y María Luisa»</span></span></div>
+        <div class="fila"><span class="avatar sm">2</span><span class="grow"><span class="t">Pégalas en tu IA con las fotos</span><span class="s" style="display:block">Si quieres, dile también quién juega: «todos a medias Ana y Luis»</span></span></div>
         <div class="fila"><span class="avatar sm">3</span><span class="grow"><span class="t">Pega aquí su respuesta</span><span class="s" style="display:block">Revisas cada décimo y los apuntas todos de una vez</span></span></div>
       </div>
       <div class="btns"><button class="btn" id="copiar-prompt">${I.copiar} Copiar instrucciones</button></div>
@@ -770,7 +770,7 @@ function invitar(id) {
 
 /* ───────────── Resultados para cada uno ───────────── */
 const normNom = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
-// Personas que se juntan en un solo mensaje (p. ej. una pareja que cobra y reparte junta). Se recuerda para otros años.
+// Personas que se juntan en un solo mensaje (p. ej. dos personas que cobran y reparten juntas). Se recuerda para otros años.
 const GRUPOS_KEY = 'nd_grupos_resultados';
 const gruposGuardados = () => { try { return JSON.parse(localStorage.getItem(GRUPOS_KEY)) || []; } catch (e) { return []; } };
 const guardarGrupos = g => localStorage.setItem(GRUPOS_KEY, JSON.stringify(g.filter(x => x.length > 1)));
@@ -917,11 +917,11 @@ function resultadosCada(anio) {
     const dest = destinatariosDe(anio);
     const nom = p => nombres(p.miembros.map(m => m.nombre));
     $('#rc', el).innerHTML = `
-    ${juntando ? `<p class="muted" style="margin-top:0">Marca a las personas que cobran y se reparten el premio juntas (por ejemplo, tus padres). Les llegará un solo mensaje con lo de todos.</p>
+    ${juntando ? `<p class="muted" style="margin-top:0">Marca a dos o más personas que cobran y se reparten el premio juntas. Les llegará un solo mensaje con lo de todas.</p>
       <div class="btns" style="margin-top:0"><button class="btn oro" id="juntar-ok" ${juntando.size > 1 ? '' : 'disabled'}>${juntando.size > 1 ? `Juntar a ${juntando.size === 2 ? 'los dos' : `estas ${juntando.size}`}` : 'Marca al menos a dos'}</button><button class="btn sec" id="juntar-no">Cancelar</button></div>
       <div class="grupo">${dest.filter(p => p.miembros.length === 1).map(p => `<label class="fila"><span class="toggle" style="width:44px"><input type="checkbox" data-j="${esc(p.k)}" ${juntando.has(p.k) ? 'checked' : ''}><span></span></span><span class="grow"><span class="t">${esc(nom(p))}</span><span class="s" style="display:block">${p.items.length} ${p.items.length === 1 ? 'décimo' : 'décimos'}${p.premiados ? ` · se lleva ${fmtEur(p.neto)}` : ''}</span></span></label>`).join('')}</div>`
     : `<p class="muted" style="margin-top:0">Cada persona que metiste en tus décimos de ${anio}, aunque no lo haya confirmado: sus décimos, lo que le corresponde y lo que se lleva tras el gravamen.</p>
-    ${dest.filter(p => p.miembros.length === 1).length > 1 ? `<button class="banda oro" id="juntar" style="width:100%;text-align:left"><span class="ico">${I.gente}</span><span class="grow"><b>Juntar a varias personas en un mensaje</b><span class="muted">Por ejemplo, tus padres si cobran y se reparten el premio: les llega un solo mensaje con lo de los dos</span></span></button>` : ''}
+    ${dest.filter(p => p.miembros.length === 1).length > 1 ? `<button class="banda oro" id="juntar" style="width:100%;text-align:left"><span class="ico">${I.gente}</span><span class="grow"><b>Juntar a varias personas en un mensaje</b><span class="muted">Si dos o más personas cobran y se reparten el premio, les llega un solo mensaje con lo de todas</span></span></button>` : ''}
     ${dest.length > 1 ? `<p class="muted small" style="margin:14px 4px 0">Toca a cada persona para ver sus décimos y mandarle su mensaje.</p>` : ''}
     ${dest.map((p, i) => cajaPersona(p, i, s, abiertas.has(p.k) || dest.length === 1)).join('')}
     <div class="btns"><button class="btn sec" data-cerrar>Listo</button></div>`}`;
@@ -1020,7 +1020,7 @@ function pintarEditor(el) {
   const fisico = E.formato !== 'electronico';
   const iguales = repartoIgual();
   const usados = new Set(E.parts.map(x => x.nombre.toLowerCase()));
-  // Cada amigo sale una sola vez, con el nombre que tú le diste si lo apuntaste con otro (p. ej. «Mamá»).
+  // Cada amigo sale una sola vez, con el nombre que tú le diste si lo apuntaste con otro (un apodo, por ejemplo).
   const contactos = S.data.contactos || [];
   const amigos = (S.data.amigos || []).filter(a => !E.parts.some(x => x.amigo_id === a.id || x.clave === a.id))
     .map(a => { const c = contactos.find(c => c.amigo_id === a.id); return { ...a, nombre: c ? c.nombre : a.nombre, email: c ? c.email || '' : '' }; })

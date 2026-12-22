@@ -31,7 +31,7 @@
 
 ## The idea
 
-Every December it is the same story: a *décimo* split with your sister, another one shared four ways at work, a share from the local club… and in the end nobody remembers who paid what, who has the paper ticket or whether any of them won.
+Every December it is the same story: a *décimo* split with a friend, another one shared four ways at work, a share from the local club… and in the end nobody remembers who paid what, who has the paper ticket or whether any of them won.
 
 **Nuestro décimo** solves this with an app that lives on your home screen. You enter the number, say who plays and how much, and send each person their own link. When they confirm with their Google account, there is a **timestamped record** of what each person plays. On draw day the app checks the prizes by itself and **notifies you straight away** if one of your tickets wins.
 
@@ -50,14 +50,14 @@ Every December it is the same story: a *décimo* split with your sister, another
 | ✉️ **Invite the others** | By WhatsApp, email, the phone's share menu or by copying the link. If you add their email, the invitation shows up when they sign in, even if they never open the link. |
 | 🔐 **Who keeps it** | For a paper ticket you choose who looks after it, even someone who does not play (for instance, whoever bought it for others). That person commits to not losing it and to going with the other holders to claim it, all of them identifying as beneficiaries. |
 | 📜 **A record** | Every confirmation is stored with its date and time. If someone's share changes, they are told (in the app, on their phone and by email) and have to confirm it again. The record can be shared as text in one tap. |
-| 🧑‍🤝‍🧑 **One person, one profile** | Call someone whatever you like («Mum»): when they accept with their Google account, they are still one person everywhere (suggestions, friends, results), and the app will not let you add them twice to the same ticket under another name. |
+| 🧑‍🤝‍🧑 **One person, one profile** | Call someone whatever you like (a nickname, for instance): when they accept with their Google account, they are still one person everywhere (suggestions, friends, results), and the app will not let you add them twice to the same ticket under another name. |
 | 🔴 **The draw, live** | On 22 December you can see which *tabla* the draw is on (out of 10), how many of its 200 balls have been drawn and how many of the 1,807 prizes have been called. An alert arrives when each *tabla* ends. |
 | 🔔 **Instant alerts** | Phone notifications as soon as one of your tickets wins, even with the app closed. |
 | 💶 **What you take home, net** | Adds up your share of every winning ticket and deducts the 20 % tax on anything above €40,000 per *décimo*. |
-| 📨 **To each their own** | After the draw, a message for every person you added to your tickets, confirmed or not: their tickets, what they played, what they are owed and what they take home after tax, with the deadline and who keeps each ticket. Send it by WhatsApp, email or the share menu. People who claim and split together (a couple, say) can be joined into a single message: «you won this between the two of you». |
+| 📨 **To each their own** | After the draw, a message for every person you added to your tickets, confirmed or not: their tickets, what they played, what they are owed and what they take home after tax, with the deadline and who keeps each ticket. Send it by WhatsApp, email or the share menu. When two or more people claim and split the prize together, they can be joined into a single message: «you won this between the two of you». |
 | 📊 **Your Christmas in numbers** | Once the draw is over: tickets played, what you played, what you won net and the season's balance. |
 | ⏳ **Claim deadline** | A countdown to the last day to claim, with reminders 30, 7 and 1 day before. |
-| 👪 **Other people's tickets** | You can add and keep an eye on tickets you do not play yourself, such as your parents': you get the alert if they win and see what they take home, separately from your own. |
+| 🗂️ **Other people's tickets** | You can add and keep an eye on tickets you do not play yourself, because you bought or keep them for other people: you get the alert if they win and see what they take home, separately from your own. |
 | 👯 **Friends** | Share a ticket with someone and once they confirm, you are friends. From then on no link is needed to add them to another ticket: the invitation reaches them in the app and by email, and they just confirm it. Each pair gets a panel: tickets each, favourite last digit, prizes together, who usually keeps the tickets… |
 | 📸 **Import from photos** | Lots of tickets? Copy the instructions, paste them into your AI (ChatGPT, Claude, Gemini) with the photos, and paste its answer back into the app. Review each ticket and add them all at once. Anything that does not match the barcode is left unticked. |
 | 💬 **Comments** | Every ticket has its own thread for anything worth noting, such as where it is kept or who paid for it. |

@@ -567,7 +567,7 @@ begin
     join public.nd_participantes p on p.decimo_id = d.id and p.user_id is not null and p.estado = 'aceptado'
     where d.anio = p_anio
     union all
-    -- Quien apunta un décimo para otros (p. ej. sus padres) también recibe el aviso.
+    -- Quien apunta un décimo para otros (p. ej. comprado para otras personas) también recibe el aviso.
     select d.creado_por, d.id, d.numero, pr.importe_billete, 0, 0
     from public.nd_decimos d
     join public.nd_premios pr on pr.anio = d.anio and pr.numero = d.numero
