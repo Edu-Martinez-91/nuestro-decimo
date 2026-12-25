@@ -123,7 +123,7 @@ That is the figure the app shows under «Te llevas» (what you take home). Each 
 2. **Results function.** Deploy [`supabase/functions/nd-resultados`](supabase/functions/nd-resultados/index.ts) without JWT verification, with the secrets `ND_CRON_SECRET`, `ND_VAPID_PUBLIC`, `ND_VAPID_PRIVATE` and `ND_VAPID_SUBJECT`. Generate the VAPID keys with `npx web-push generate-vapid-keys`.
 3. **Schedule.** Store the function URL and the secret in Vault, then run [`supabase/cron.sql`](supabase/cron.sql).
 4. **Website.** Put the public VAPID key in [`js/config.js`](js/config.js) and publish on Netlify with the `SUPABASE_URL` and `SUPABASE_ANON_KEY` variables ([`netlify.toml`](netlify.toml) injects them on deploy).
-5. **Keep the project awake (optional).** Supabase's free plan pauses inactive projects. [`latido.yml`](.github/workflows/latido.yml) calls `nd_latido()` twice a week; it needs the `SUPABASE_URL` and `SUPABASE_ANON_KEY` repository secrets.
+5. **Keep the project awake (optional).** Supabase's free plan pauses projects after a week without activity. Schedule a call to `nd_latido()` a couple of times a week, for example with `curl -X POST "$SUPABASE_URL/rest/v1/rpc/nd_latido" -H "apikey: $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}'`. If you use GitHub Actions, keep it in a private repository: in public ones, scheduled workflows are disabled after 60 days without activity.
 6. **Locally,** with none of the above: `python3 -m http.server` and open `http://localhost:8000/?as=edu`.
 
 ## Licence
